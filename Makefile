@@ -6,12 +6,15 @@ VENV_BLACK ?= $(VENV)/bin/black
 VENV_PRE_COMMIT ?= $(VENV)/bin/pre-commit
 VENV_MARKER ?= $(VENV)/.marker
 
-# Detect the CUDA toolkit version and derive the PyTorch wheel tag. PyTorch
-# publishes wheels per CUDA release line (CUDA 13 -> cu130), not per toolkit
-# minor/patch. Override PYTORCH_CUDA_TAG for a different CUDA line.
+# PyTorch publishes wheels per CUDA release line, and each wheel bundles its own
+# CUDA runtime: the host's nvcc toolkit version is only a proxy for what the
+# NVIDIA driver supports. CUDA 12.x drivers (>=525, <580) run every 12.x wheel
+# via minor-version compatibility, so CUDA 12 maps to cu126 — the last line
+# carrying torch 2.10+, which introduced config.triton.native_matmul.
+# Override PYTORCH_CUDA_TAG for a different CUDA line.
 NVCC ?= $(shell command -v nvcc 2>/dev/null || echo /usr/local/cuda/bin/nvcc)
 CUDA_MAJOR := $(shell $(NVCC) --version 2>/dev/null | sed -n 's/.*release \([0-9]*\)\.[0-9]*.*/\1/p')
-PYTORCH_CUDA_TAG ?= $(if $(filter 12,$(CUDA_MAJOR)),cu121,cu$(CUDA_MAJOR)0)
+PYTORCH_CUDA_TAG ?= $(if $(filter 12,$(CUDA_MAJOR)),cu126,cu$(CUDA_MAJOR)0)
 PYTORCH_INDEX_URL ?= https://download.pytorch.org/whl/$(PYTORCH_CUDA_TAG)
 ifeq ($(PYTORCH_CUDA_TAG),cu121)
 TORCH_VERSION ?= 2.5.1+$(PYTORCH_CUDA_TAG)
@@ -19,6 +22,11 @@ TRITON_VERSION ?= 3.1.0
 PTXAS ?= $(shell command -v ptxas 2>/dev/null || echo /usr/local/cuda/bin/ptxas)
 TRITON_ENV := TRITON_PTXAS_PATH=$(PTXAS)
 PIP_INDEX_ARGS := --index-url $(PYTORCH_INDEX_URL) --extra-index-url https://pypi.org/simple
+else ifeq ($(PYTORCH_CUDA_TAG),cu126)
+TORCH_VERSION ?= 2.10.0+$(PYTORCH_CUDA_TAG)
+TRITON_VERSION ?= 3.6.0
+TRITON_ENV :=
+PIP_INDEX_ARGS := --index-url $(PYTORCH_INDEX_URL)
 else
 TORCH_VERSION ?= 2.14.1+$(PYTORCH_CUDA_TAG)
 TRITON_VERSION ?= 3.8.0

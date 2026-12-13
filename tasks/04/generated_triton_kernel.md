@@ -81,6 +81,8 @@ The name already tells the story:
 - `fused`: multiple ATen ops were fused.
 - `add_mm_relu`: the ops are `add`, `mm`, and `relu`.
 
+![2D Tiling and Fused Register Epilogue in triton_red_fused_add_mm_relu_0](triton_red_fused_add_mm_relu_0.svg)
+
 ### The interesting body
 
 The snippet below is trimmed to the important code. Inductor also emits
@@ -399,30 +401,81 @@ For:
 return torch.nn.functional.layer_norm(x, x.shape[-1:])
 ```
 
-Inductor emits `triton_red_fused_native_layer_norm_0`. The kernel is more
-interesting because it performs two reductions over the same data:
+Inductor emits `triton_red_fused_native_layer_norm_0`. LayerNorm needs two
+statistics per output row — the mean and the variance — and both are reductions
+over the same `K` dimension (`r0`). Inductor computes them in one fused kernel
+with **two passes over the same tile**:
 
-1. mean and variance using Welford's algorithm;
-2. a second pass to normalize and store the output.
+1. **Pass 1 (statistics)**: accumulate count, mean, and `M2` (sum of squared
+   deviations) with Welford's algorithm, keeping the running state in
+   registers.
+2. **Pass 2 (normalize)**: reload the same tile and apply
+   `(x - mean) * rsqrt(variance + eps)`.
 
-The important shape is:
+The important parts are:
 
 ```python
-# Welford combines count, mean, and M2 incrementally while loading values.
-tmp2_mean, tmp2_m2, tmp2_weight = triton_helpers.welford_reduce(
-    value, tmp2_mean, tmp2_m2, tmp2_weight, roffset == 0
-)
-...
-# Convert the incremental Welford state into final mean and variance.
-mean, m2, weight = triton_helpers.welford(tmp2_mean, tmp2_m2, tmp2_weight, 1)
-...
-# Normalize: (x - mean) / sqrt(variance + epsilon).
-value = (value - mean) * libdevice.rsqrt(variance + epsilon)
+# Running Welford state: count, mean, M2, all [XBLOCK, R0_BLOCK].
+mean_state   = tl.zeros([XBLOCK, R0_BLOCK], tl.float32)
+m2_state     = tl.zeros([XBLOCK, R0_BLOCK], tl.float32)
+weight_state = tl.zeros([XBLOCK, R0_BLOCK], tl.float32)
+
+# ---- Pass 1: Welford reduce over the r0 axis ----
+for r0_offset in tl.range(0, r0_numel, R0_BLOCK):
+    r0_index = r0_offset + r0_base
+    r0_mask = r0_index < r0_numel
+    value = tl.load(
+        in_ptr0 + (r0_1 + 2048 * x0),
+        r0_mask & xmask,
+        eviction_policy="evict_last",   # tile is re-read in pass 2
+        other=0.0,
+    )
+    # Merge one K-block into the running state; roffset == 0 resets on the
+    # first block instead of merging into stale zeros.
+    mean_next, m2_next, weight_next = triton_helpers.welford_reduce(
+        value, mean_state, m2_state, weight_state, roffset == 0
+    )
+    # Keep the old state on masked-out lanes.
+    mean_state   = tl.where(r0_mask & xmask, mean_next, mean_state)
+    m2_state     = tl.where(r0_mask & xmask, m2_next, m2_state)
+    weight_state = tl.where(r0_mask & xmask, weight_next, weight_state)
+
+# Finalize: collapse the r0 axis (dim 1) into per-row mean, M2, count.
+mean, m2, weight = triton_helpers.welford(mean_state, m2_state, weight_state, 1)
+
+# ---- Pass 2: normalize and store ----
+for r0_offset in tl.range(0, r0_numel, R0_BLOCK):
+    value = tl.load(
+        in_ptr0 + (r0_1 + 2048 * x0),
+        r0_mask & xmask,
+        eviction_policy="evict_first",  # last use of this tile
+        other=0.0,
+    )
+    # Population variance (correction=0) is M2 / N; N is statically 2048.
+    variance = m2 / 2048.0
+    value = (value - mean) * libdevice.rsqrt(variance + 1e-05)
+    tl.store(out_ptr2 + (r0_1 + 2048 * x0), value, r0_mask & xmask)
 ```
 
-This is still a `red` kernel, not a separate pointwise kernel. The two loops
-share the same output tiling and keep intermediate statistics in registers
-instead of writing them to global memory.
+A few things worth noticing:
+
+- `triton_helpers.welford_reduce` is the incremental step: it folds one
+  K-block into the running `(count, mean, M2)` state. The `roffset == 0`
+  argument resets the state on the first block. `triton_helpers.welford` (no
+  `_reduce`) is the finalizer: it collapses the `r0` axis (the trailing `1` is
+  the axis to reduce) into the final per-row `mean`, `M2`, and `count`.
+- `M2` is the unnormalized sum of squared deviations. With `correction=0`
+  (the `layer_norm` default), population variance is `M2 / N`, so the kernel
+  divides by the compile-time constant `2048.0` rather than the runtime
+  `weight`. The `weight` result is still computed but unused here, because `N`
+  is statically known and there is no boundary masking.
+- The two loads use opposite eviction policies: `evict_last` in pass 1 (the
+  tile must survive until pass 2 re-reads it) and `evict_first` in pass 2 (its
+  last use). This mirrors the matmul kernel, where `a_tile` is `evict_last`
+  because it is reused across the K-loop.
+- This is still a `red` kernel, not a separate pointwise kernel. The two loops
+  share the same output tiling, and the statistics pass keeps its intermediate
+  `count`/`mean`/`M2` in registers instead of writing them to global memory.
 
 Launch configuration:
 

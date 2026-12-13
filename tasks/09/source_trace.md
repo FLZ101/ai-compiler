@@ -19,13 +19,11 @@ source files used below.
 
 ## Environment
 
-On this machine, the installed package root is:
-
-```text
-/home/fenglei/work/ai-compiler/.venv/lib/python3.13/site-packages/torch
-```
-
-PyTorch reports `2.14.1+cu130`.
+Run `make run SCRIPT=tasks/09/source_trace.py` (and `tasks/09/exercise.py --check-solution`)
+to resolve exact paths and line numbers dynamically in the active `.venv`
+(for example `.venv/lib/python3.12/site-packages/torch` on `torch 2.10.0+cu126`;
+the line-number excerpts below were captured on a reference snapshot and move slightly
+across PyTorch releases while class/method names remain stable).
 
 ## Source route
 

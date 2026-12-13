@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 715" width="1120" height="715" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="blueTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="tealTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="amberTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="greenTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="purpleTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect x="0" y="0" width="1120" height="715" rx="14" fill="url(#bgGrad)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Header Banner -->
+  <rect x="20" y="18" width="1080" height="62" rx="10" fill="#0f172a"/>
+  <text x="40" y="45" fill="#f8fafc" font-size="18" font-weight="700" font-family="'JetBrains Mono', 'Fira Code', monospace">triton_red_fused_add_mm_relu_0</text>
+  <text x="40" y="66" fill="#94a3b8" font-size="12.5">One Grid2D program computes a [YBLOCK=128, XBLOCK=64] output tile of relu(x @ w + b) in registers</text>
+
+  <!-- Config Pill Badges in Header -->
+  <rect x="748" y="29" width="334" height="40" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="915" y="46" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="600" font-family="'JetBrains Mono', 'Fira Code', monospace">Grid2D: (32, 16) = 512 programs</text>
+  <text x="915" y="62" text-anchor="middle" fill="#cbd5e1" font-size="11" font-family="'JetBrains Mono', 'Fira Code', monospace">Y=128, X=64, R0=32 · warps=8 · stages=4</text>
+
+  <!-- ==================== LEFT PANEL: 2D TILING GEOMETRY (HBM) ==================== -->
+  <rect x="20" y="94" width="445" height="601" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" filter="url(#cardShadow)"/>
+  <rect x="20" y="94" width="445" height="36" rx="12" fill="#f1f5f9"/>
+  <path d="M 20 118 L 465 118 L 465 130 L 20 130 Z" fill="#f1f5f9"/>
+  <line x1="20" y1="130" x2="465" y2="130" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="36" y="117" fill="#0f172a" font-size="13.5" font-weight="700">1. Global Memory (HBM) Tiling &amp; Coalesced Access</text>
+
+  <!-- Matrix W: [r0_numel=2048, xnumel=2048] (Top-Right of matmul layout) -->
+  <text x="312" y="152" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="700" font-family="'JetBrains Mono', monospace">in_ptr1: w [2048, 2048]</text>
+  <text x="312" y="167" text-anchor="middle" fill="#64748b" font-size="11">xnumel = 2048 (N)</text>
+
+  <!-- Matrix W Outer Box -->
+  <rect x="232" y="175" width="160" height="145" rx="4" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+  <!-- Column strip for pid(0) -->
+  <rect x="292" y="175" width="32" height="145" fill="#ccfbf1" stroke="#5eead4" stroke-width="1" stroke-dasharray="3,2"/>
+  <!-- Active K-step tile in W: [R0_BLOCK=32, XBLOCK=64] -->
+  <rect x="292" y="218" width="32" height="24" rx="2" fill="url(#tealTile)" stroke="#115e59" stroke-width="1.2"/>
+  <!-- K-step sweep arrow down W -->
+  <line x1="308" y1="184" x2="308" y2="212" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="3,2" marker-end="url(#arrowTeal)"/>
+  <line x1="308" y1="246" x2="308" y2="310" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="3,2" marker-end="url(#arrowTeal)"/>
+  <!-- K label on W left side -->
+  <text x="225" y="234" text-anchor="end" fill="#0f766e" font-size="10.5" font-weight="600" font-family="'JetBrains Mono', monospace">R0=32</text>
+  <text x="404" y="248" fill="#475569" font-size="10.5" transform="rotate(90 404 248)" text-anchor="middle">r0_numel = 2048 (K)</text>
+  <!-- pid(0) callout below W -->
+  <text x="308" y="336" text-anchor="middle" fill="#0f766e" font-size="10.5" font-weight="600" font-family="'JetBrains Mono', monospace">x1: pid(0) * XBLOCK</text>
+
+  <!-- Matrix X: [ynumel=2048, r0_numel=2048] (Bottom-Left of matmul layout) -->
+  <text x="122" y="346" text-anchor="middle" fill="#1d4ed8" font-size="12" font-weight="700" font-family="'JetBrains Mono', monospace">in_ptr0: x [2048, 2048]</text>
+  <rect x="48" y="358" width="148" height="160" rx="4" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <!-- Row strip for pid(1) -->
+  <rect x="48" y="410" width="148" height="44" fill="#dbeafe" stroke="#93c5fd" stroke-width="1" stroke-dasharray="3,2"/>
+  <!-- Active K-step tile in X: [YBLOCK=128, R0_BLOCK=32] -->
+  <rect x="94" y="410" width="24" height="44" rx="2" fill="url(#blueTile)" stroke="#1e3a8a" stroke-width="1.2"/>
+  <!-- K-step sweep arrow across X -->
+  <line x1="56" y1="432" x2="88" y2="432" stroke="#1d4ed8" stroke-width="1.4" stroke-dasharray="3,2" marker-end="url(#arrowBlue)"/>
+  <line x1="122" y1="432" x2="186" y2="432" stroke="#1d4ed8" stroke-width="1.4" stroke-dasharray="3,2" marker-end="url(#arrowBlue)"/>
+  <!-- Centered vertical label on left of X -->
+  <text x="37" y="438" text-anchor="middle" fill="#1d4ed8" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace" transform="rotate(-90 37 438)">y0: pid(1) * YBLOCK</text>
+  <text x="106" y="404" text-anchor="middle" fill="#1e40af" font-size="10" font-weight="600" font-family="'JetBrains Mono', monospace">R0=32</text>
+  <text x="122" y="534" text-anchor="middle" fill="#64748b" font-size="11">r0_numel = 2048 (64 K-steps)</text>
+
+  <!-- Output Matrix: in_out_ptr0 [2048, 2048] (Bottom-Right of matmul layout) -->
+  <rect x="232" y="358" width="160" height="160" rx="4" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+  <!-- Crosshair guide lines -->
+  <rect x="232" y="410" width="160" height="44" fill="#d1fae5" opacity="0.55"/>
+  <rect x="292" y="358" width="32" height="160" fill="#d1fae5" opacity="0.55"/>
+  <!-- Active Output Tile [YBLOCK=128, XBLOCK=64] -->
+  <rect x="292" y="410" width="32" height="44" rx="3" fill="url(#greenTile)" stroke="#064e3b" stroke-width="1.5"/>
+  <text x="308" y="430" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="700" font-family="'JetBrains Mono', monospace">128</text>
+  <text x="308" y="442" text-anchor="middle" fill="#d1fae5" font-size="9" font-weight="600" font-family="'JetBrains Mono', monospace">×64</text>
+  <text x="312" y="534" text-anchor="middle" fill="#047857" font-size="11.5" font-weight="700" font-family="'JetBrains Mono', monospace">in_out_ptr0 [2048, 2048]</text>
+
+  <!-- Bias Vector b: [2048] below Output Matrix -->
+  <text x="224" y="569" text-anchor="end" fill="#b45309" font-size="11.5" font-weight="700" font-family="'JetBrains Mono', monospace">in_ptr2: b [2048]</text>
+  <rect x="232" y="556" width="160" height="18" rx="3" fill="#fef3c7" stroke="#d97706" stroke-width="1.3"/>
+  <rect x="292" y="556" width="32" height="18" rx="2" fill="url(#amberTile)" stroke="#92400e" stroke-width="1.2"/>
+  <text x="312" y="589" text-anchor="middle" fill="#b45309" font-size="10.5" font-weight="600" font-family="'JetBrains Mono', monospace">bias slice b[x1]: [1, 64, 1]</text>
+
+  <!-- Pointer Stride Callout Box at bottom of Left Panel -->
+  <rect x="36" y="604" width="413" height="76" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="48" y="622" fill="#0f172a" font-size="11.5" font-weight="700">3D Broadcast Index Axes: [YBLOCK, XBLOCK, R0_BLOCK]</text>
+  <text x="48" y="640" fill="#1e40af" font-size="10.8" font-family="'JetBrains Mono', monospace">• a_tile: in_ptr0 + (r0_2 + 2048*y0) → [128, 1, 32]</text>
+  <text x="48" y="657" fill="#0f766e" font-size="10.8" font-family="'JetBrains Mono', monospace">• b_tile: in_ptr1 + (x1 + 2048*r0_2) → [1, 64, 32]</text>
+  <text x="48" y="673" fill="#64748b" font-size="10.5">y0 [128,1,1] · x1 [1,64,1] · r0_2 [1,1,32] · other=0.0</text>
+
+  <!-- ==================== RIGHT PANEL: IN-SM PIPELINE & EPILOGUE ==================== -->
+  <rect x="483" y="94" width="617" height="601" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" filter="url(#cardShadow)"/>
+  <rect x="483" y="94" width="617" height="36" rx="12" fill="#f1f5f9"/>
+  <path d="M 483 118 L 1100 118 L 1100 130 L 483 130 Z" fill="#f1f5f9"/>
+  <line x1="483" y1="130" x2="1100" y2="130" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="500" y="117" fill="#0f172a" font-size="13.5" font-weight="700">2. Inside One Program: K-Reduction Loop + Fused Epilogue</text>
+
+  <!-- Accumulator Init Pill -->
+  <rect x="632" y="138" width="320" height="32" rx="7" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.3"/>
+  <text x="792" y="158" text-anchor="middle" fill="#5b21b6" font-size="11.5" font-weight="600" font-family="'JetBrains Mono', monospace">accumulator = tl.full([128, 64], 0, fp32)</text>
+  <line x1="792" y1="170" x2="792" y2="192" stroke="#7c3aed" stroke-width="1.6" marker-end="url(#arrowPurple)"/>
+
+  <!-- K-Reduction Loop Container -->
+  <rect x="501" y="198" width="581" height="236" rx="10" fill="#f8fafc" stroke="#6366f1" stroke-width="1.8" stroke-dasharray="6,4"/>
+  <!-- Loop Title Badge -->
+  <rect x="515" y="187" width="374" height="22" rx="5" fill="#4f46e5"/>
+  <text x="702" y="202" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">for r0_offset in tl.range(0, 2048, 32): # 64 steps</text>
+  <!-- Stage Pill Badge -->
+  <rect x="898" y="187" width="168" height="22" rx="5" fill="#e0e7ff" stroke="#6366f1" stroke-width="1"/>
+  <text x="982" y="202" text-anchor="middle" fill="#3730a3" font-size="10.5" font-weight="700">num_stages=4 pipeline</text>
+
+  <!-- Left Branch inside Loop: a_tile -->
+  <rect x="519" y="222" width="252" height="50" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3"/>
+  <text x="645" y="241" text-anchor="middle" fill="#1e3a8a" font-size="11.2" font-weight="700" font-family="'JetBrains Mono', monospace">a_tile = tl.load(in_ptr0 + ...)</text>
+  <text x="645" y="259" text-anchor="middle" fill="#2563eb" font-size="10.5" font-family="'JetBrains Mono', monospace">shape [128, 1, 32] · evict_last</text>
+
+  <line x1="645" y1="272" x2="645" y2="290" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+  <rect x="519" y="294" width="252" height="44" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.3"/>
+  <text x="645" y="313" text-anchor="middle" fill="#1e3a8a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">tl.reshape(a_tile, [128, 32])</text>
+  <text x="645" y="329" text-anchor="middle" fill="#1e40af" font-size="10.5">A slice: [YBLOCK=128, R0_BLOCK=32]</text>
+
+  <!-- Right Branch inside Loop: b_tile (reshape + trans) -->
+  <rect x="811" y="222" width="254" height="50" rx="7" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.3"/>
+  <text x="938" y="241" text-anchor="middle" fill="#134e4a" font-size="11.2" font-weight="700" font-family="'JetBrains Mono', monospace">b_tile = tl.load(in_ptr1 + ...)</text>
+  <text x="938" y="259" text-anchor="middle" fill="#0f766e" font-size="10.5" font-family="'JetBrains Mono', monospace">shape [1, 64, 32] · evict_last</text>
+
+  <line x1="938" y1="272" x2="938" y2="290" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrowTeal)"/>
+
+  <rect x="811" y="294" width="254" height="44" rx="7" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.3"/>
+  <text x="938" y="313" text-anchor="middle" fill="#134e4a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">tl.trans(reshape(b_tile, [64, 32]))</text>
+  <text x="938" y="329" text-anchor="middle" fill="#0f766e" font-size="10.5">B transposed: [R0_BLOCK=32, XBLOCK=64]</text>
+
+  <!-- Converging arrows into tl.dot -->
+  <path d="M 645 338 L 645 352 L 730 352 L 730 364" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+  <path d="M 938 338 L 938 352 L 854 352 L 854 364" fill="none" stroke="#0d9488" stroke-width="1.6" marker-end="url(#arrowTeal)"/>
+
+  <!-- tl.dot + Accumulate Box -->
+  <rect x="550" y="368" width="484" height="52" rx="8" fill="url(#purpleTile)" stroke="#4c1d95" stroke-width="1.5"/>
+  <text x="792" y="389" text-anchor="middle" fill="#ffffff" font-size="11.8" font-weight="700" font-family="'JetBrains Mono', monospace">partial = tl.dot(a_tile, b_tile, input_precision="ieee")</text>
+  <text x="792" y="408" text-anchor="middle" fill="#ede9fe" font-size="10.8" font-family="'JetBrains Mono', monospace">accumulator = accumulator + partial   # [128, 32] @ [32, 64] → [128, 64]</text>
+
+  <!-- Loop-back feedback arrow inside right gutter -->
+  <path d="M 1034 394 L 1072 394 L 1072 214 L 1052 214" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#arrowPurple)"/>
+
+  <!-- Exit K-loop arrow to Epilogue -->
+  <line x1="792" y1="434" x2="792" y2="472" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrowPurple)"/>
+  <rect x="804" y="440" width="260" height="20" rx="4" fill="#fee2e2" stroke="#fca5a5" stroke-width="1"/>
+  <text x="934" y="454" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-weight="700">x @ w tile stays in regs — 0 DRAM writes</text>
+
+  <!-- Fused Epilogue Container -->
+  <rect x="501" y="476" width="581" height="134" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+  <rect x="515" y="465" width="256" height="22" rx="5" fill="#d97706"/>
+  <text x="643" y="480" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Fused Epilogue (Bias Add + ReLU)</text>
+
+  <!-- Bias load box + Add box -->
+  <rect x="519" y="495" width="236" height="46" rx="7" fill="#fef3c7" stroke="#d97706" stroke-width="1.3"/>
+  <text x="637" y="514" text-anchor="middle" fill="#92400e" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">bias = tl.load(in_ptr2 + x1)</text>
+  <text x="637" y="531" text-anchor="middle" fill="#b45309" font-size="10.5" font-family="'JetBrains Mono', monospace">b[x1]: [1, 64, 1] · evict_last</text>
+
+  <line x1="755" y1="518" x2="779" y2="518" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrowAmber)"/>
+
+  <rect x="783" y="495" width="282" height="46" rx="7" fill="#ffffff" stroke="#d97706" stroke-width="1.3"/>
+  <text x="924" y="514" text-anchor="middle" fill="#78350f" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">result = accumulator[:,:,None] + bias</text>
+  <text x="924" y="531" text-anchor="middle" fill="#92400e" font-size="10.5">Broadcast bias over 128 rows → [128, 64, 1]</text>
+
+  <!-- Connector from Add to ReLU -->
+  <line x1="924" y1="541" x2="924" y2="555" stroke="#d97706" stroke-width="1.6" marker-end="url(#arrowAmber)"/>
+
+  <!-- ReLU box -->
+  <rect x="550" y="559" width="515" height="40" rx="7" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.3"/>
+  <text x="807" y="576" text-anchor="middle" fill="#713f12" font-size="11.2" font-weight="700" font-family="'JetBrains Mono', monospace">result = tl.maximum(zero, result, tl.PropagateNan.ALL)</text>
+  <text x="807" y="591" text-anchor="middle" fill="#854d0e" font-size="10.5">Epilogue 2: NaN-propagating ReLU clamp in registers</text>
+
+  <!-- Final Store Box -->
+  <line x1="792" y1="610" x2="792" y2="629" stroke="#059669" stroke-width="1.8" marker-end="url(#arrowGreen)"/>
+
+  <rect x="535" y="633" width="514" height="48" rx="8" fill="url(#greenTile)" stroke="#065f46" stroke-width="1.5"/>
+  <text x="792" y="653" text-anchor="middle" fill="#ffffff" font-size="11.8" font-weight="700" font-family="'JetBrains Mono', monospace">tl.store(in_out_ptr0 + (x1 + 2048 * y0), result, xmask)</text>
+  <text x="792" y="671" text-anchor="middle" fill="#d1fae5" font-size="10.8">Single global HBM write of fused [128, 64] output tile</text>
+</svg>
