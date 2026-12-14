@@ -43,8 +43,19 @@ def starter_horizontally_fused_qkv_and_swiglu(
     """
     # TODO: Perform a single GEMM `x @ w_qkv`, split along the last dim into `(q, k, v)`,
     # and return `(torch.nn.functional.silu(q) * k, v)`.
-    del w_qkv
-    return x.new_zeros((x.shape[0], d_out)), x.new_zeros((x.shape[0], d_out))
+    # Status: Finished.
+
+    # Horizontal fusion: Q, K, and V share x. Their weights are already packed
+    # along the output dimension, so one GEMM computes all three projections.
+    qkv = x @ w_qkv
+
+    # Each chunk is a view of a different column range in qkv's storage.
+    # The split neither copies data nor launches a GPU kernel.
+    q, k, v = qkv.split(d_out, dim=-1)
+
+    # Vertical fusion: Inductor can combine SiLU and multiply in one pointwise
+    # kernel, separate from the external GEMM. V is returned unchanged.
+    return torch.nn.functional.silu(q) * k, v
 
 
 def solution_horizontally_fused_qkv_and_swiglu(
@@ -76,6 +87,8 @@ def verify(use_solution: bool) -> None:
     (out_gated, out_v), fused_codes = run_and_get_code(torch.compile(fn), x, w_qkv, D_out)
     fused_mm_calls = len(re.findall(r"extern_kernels\.mm\(", fused_codes[0]))
 
+    # Check both outputs against the unfused reference and verify that the
+    # generated code goes from three external GEMM calls to one. This isn't a benchmark.
     torch.testing.assert_close(out_gated, ref_gated, rtol=1e-2, atol=1e-2)
     torch.testing.assert_close(out_v, ref_v, rtol=1e-2, atol=1e-2)
     assert (

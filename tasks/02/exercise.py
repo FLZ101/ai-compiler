@@ -27,8 +27,42 @@ def starter_capture_partitioned_graphs(fn, x: torch.Tensor, w: torch.Tensor) -> 
     """
     # TODO: Use `aot_function(fn, fw_compiler=..., bw_compiler=...)` with `make_boxed_func(gm.forward)`
     # and run one forward + backward pass so both compilers execute.
-    del fn, x, w
-    return {"fw_ops": [], "bw_ops": [], "num_saved_for_bw": -1}
+    # Status: Finished.
+    captured: dict[str, torch.fx.GraphModule] = {}
+
+    def capture(stage: str):
+        def compiler(gm: torch.fx.GraphModule, _example_inputs):
+            # Record the partition as-is; this callback doesn't optimize it.
+            captured[stage] = gm
+
+            # The wrapper takes one list and calls gm.forward(*args).
+            # _boxed_call tells AOTAutograd to invoke the wrapper as f(args).
+            # This neither changes the graph nor copies the tensors.
+            return make_boxed_func(gm.forward)
+
+        return compiler
+
+    # On the first forward call, AOTAutograd traces the joint computation and
+    # splits it into forward and backward FX graphs.
+    compiled = aot_function(fn, fw_compiler=capture("fw"), bw_compiler=capture("bw"))
+
+    # The forward call returns the loss. Backward compilation is lazy:
+    # .backward() triggers the backward callback and accumulates leaf gradients.
+    compiled(x, w).backward()
+
+    def op_names(gm: torch.fx.GraphModule) -> list[str]:
+        # List function calls, not the graph's input placeholders or output node.
+        return [node.target.__name__ for node in gm.graph.nodes if node.op == "call_function"]
+
+    fw = captured["fw"]
+    # The first output is the user-visible loss; the rest are carried into
+    # backward. This counts graph values, not bytes or new allocations.
+    output = next(node for node in fw.graph.nodes if node.op == "output")
+    return {
+        "fw_ops": op_names(fw),
+        "bw_ops": op_names(captured["bw"]),
+        "num_saved_for_bw": len(output.args[0]) - 1,
+    }
 
 
 def solution_capture_partitioned_graphs(fn, x: torch.Tensor, w: torch.Tensor) -> dict[str, object]:

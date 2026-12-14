@@ -27,8 +27,21 @@ def starter_inspect_inductor_codegen(fn, *args) -> dict[str, object]:
       - `"has_extern_mm"`: bool indicating whether `extern_kernels.` is called in the wrapper
     """
     # TODO: Call `run_and_get_code(torch.compile(fn), *args)` and parse `codes[0]`.
-    del fn, args
-    return {"out": torch.empty(0), "kernel_names": [], "has_extern_mm": True}
+    # Status: Finished.
+    # torch.compile creates a wrapper. Dynamo traces on the first call with
+    # inputs; later calls can reuse the compiled graph if its guards pass.
+    compiled = torch.compile(fn, fullgraph=True)
+
+    # run_and_get_code resets Dynamo's cache and calls the wrapper to capture
+    # Inductor's source and get the result. get_code also triggers tracing but
+    # skips executing the generated kernel, so it only returns source code.
+    out, codes = run_and_get_code(compiled, *args)
+    wrapper_src = codes[0]
+    return {
+        "out": out,
+        "kernel_names": re.findall(r"\bdef (triton_\w+)\(", wrapper_src),
+        "has_extern_mm": bool(re.search(r"\bextern_kernels\.\w+\s*\(", wrapper_src)),
+    }
 
 
 def solution_inspect_inductor_codegen(fn, *args) -> dict[str, object]:

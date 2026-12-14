@@ -22,8 +22,17 @@ def starter_classify_generated_kernel(wrapper_code: str) -> dict[str, object]:
       - `"uses_online_welford_or_reduce"`: bool (`triton_helpers.welford` or `tl.sum` present)
     """
     # TODO: Extract kernel kind prefixes (`poi`, `red`, `per`) and memory/reduction idioms.
-    del wrapper_code
-    return {"kinds": set(), "uses_evict_last": False, "uses_online_welford_or_reduce": False}
+    # Status: Finished.
+    kinds = set(re.findall(r"\bdef\s+triton_(poi|red|per)_fused_", wrapper_code))
+    uses_evict_last = bool(re.search(r"\beviction_policy\s*=\s*['\"]evict_last['\"]", wrapper_code))
+    uses_online_welford_or_reduce = bool(
+        re.search(r"\b(?:triton_helpers\.(?:welford\w*|max2)|tl\.sum)\s*\(", wrapper_code)
+    )
+    return {
+        "kinds": kinds,
+        "uses_evict_last": uses_evict_last,
+        "uses_online_welford_or_reduce": uses_online_welford_or_reduce,
+    }
 
 
 def solution_classify_generated_kernel(wrapper_code: str) -> dict[str, object]:

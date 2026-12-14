@@ -14,6 +14,44 @@ TORCH_COMPILE_DEBUG=1 TORCH_LOGS=+fusion,+inductor,output_code \
 The `+fusion` log shows scheduler fusion decisions. The `+inductor` and
 `output_code` logs show the final kernel names and runtime calls.
 
+## Glossary
+
+| Term | Full form | In plain language |
+| --- | --- | --- |
+| GEMM | General matrix–matrix multiplication (`GE` + `MM`) | $C \leftarrow \alpha AB + \beta C$: multiply $A$ and $B$, scale the product by $\alpha$, and add the old $C$ scaled by $\beta$. |
+| GEMV | General matrix–vector multiplication (`GE` + `MV`) | $y \leftarrow \alpha Ax + \beta y$: multiply matrix $A$ by vector $x$, scale the product by $\alpha$, and add the old vector $y$ scaled by $\beta$. |
+| BMM | Batched matrix multiplication | Full batched GEMM form: $C_i \leftarrow \alpha A_i B_i + \beta C_i$ for each batch index $i$. Plain `torch.bmm` computes only the product. |
+| SGEMM | Single-precision real general matrix–matrix multiplication | Multiplies matrices of 32-bit real floating-point numbers. |
+| DGEMM | Double-precision real general matrix–matrix multiplication | Multiplies matrices of 64-bit real floating-point numbers. |
+| CGEMM | Single-precision complex general matrix–matrix multiplication | Multiplies complex matrices with 32-bit real and imaginary parts. |
+| ZGEMM | Double-precision complex general matrix–matrix multiplication | Multiplies complex matrices with 64-bit real and imaginary parts. |
+| BLAS | Basic Linear Algebra Subprograms | Standard routines for operations such as matrix multiplication. |
+| cuBLAS | NVIDIA's Basic Linear Algebra Subprograms library for CUDA | Runs the external matrix multiplications in this task. |
+| Fused GEMM | General matrix–matrix multiplication with a fused epilogue | Applies bias or an activation in the same kernel before storing the result. |
+
+Common GEMM forms:
+
+- **Plain product** ($\alpha=1,\ \beta=0$): $C \leftarrow AB$, as in `A @ B`.
+- **Scaled product** ($\beta=0$): $C \leftarrow \alpha AB$.
+- **Accumulate** ($\alpha=1,\ \beta=1$): $C \leftarrow AB + C$, as in `torch.addmm(C, A, B)`.
+
+Common GEMV forms:
+
+- **Plain product** ($\alpha=1,\ \beta=0$): $y \leftarrow Ax$, as in `A @ x`.
+- **Scaled product** ($\beta=0$): $y \leftarrow \alpha Ax$.
+- **Accumulate** ($\alpha=1,\ \beta=1$): $y \leftarrow Ax + y$, as in `torch.addmv(y, A, x)`.
+
+For a batch of size $b$, inputs of shape $(b,M,K)$ and $(b,K,N)$ give an
+output of shape $(b,M,N)$. The subscript $i$ selects the matrix at batch index
+$i$; there is no sum across the batch.
+
+Common BMM forms:
+
+- **Plain product** ($\alpha=1,\ \beta=0$): $C_i \leftarrow A_i B_i$, as in `torch.bmm(A, B)`.
+- **Scaled product** ($\beta=0$): $C_i \leftarrow \alpha A_i B_i$, as in `alpha * torch.bmm(A, B)`.
+- **Accumulate** ($\alpha=1,\ \beta=1$): $C_i \leftarrow A_i B_i + C_i$, as in
+  `torch.baddbmm(C, A, B)` (batched add + batched matrix multiplication).
+
 ## Actual result
 
 PyTorch/Inductor version in this environment uses cuBLAS for normal fp32
@@ -23,7 +61,7 @@ Triton GEMM.
 | Example | Fused? | Number of kernels | Kernel names | Notes |
 | --- | --- | --- | --- | --- |
 | pointwise chain | yes | 1 | `triton_poi_fused_add_0` | all three adds are one pointwise kernel |
-| matmul + bias + ReLU | partial | 2 | `extern_kernels.mm`, `triton_poi_fused_add_relu_0` | bias+ReLU fused into the GEMM epilogue |
+| matmul + bias + ReLU | partial | 2 | `extern_kernels.mm`, `triton_poi_fused_add_relu_0` | bias and ReLU fuse with each other, not with the GEMM |
 | attention pattern | partial | 3 | `extern_kernels.bmm`, `triton_per_fused__softmax_prepare_softmax_online_0`, `extern_kernels.bmm` | softmax reduction fused internally; the two matmuls remain separate |
 | single matmul | yes | 1 | `extern_kernels.mm` | one cuBLAS GEMM |
 | chained matmul | no | 2 | `extern_kernels.mm`, `extern_kernels.mm` | two dependent matmuls cannot fuse |
@@ -56,9 +94,9 @@ buf0 = mm(x, w)                 # extern_kernels.mm
 buf1 = relu(buf0 + b)           # triton_poi_fused_add_relu_0
 ```
 
-This is vertical/epilogue fusion: the pointwise work is fused with itself, but
-the external GEMM is a separate stage. If Task 04 native matmul mode is enabled,
-Inductor can emit the matmul, bias, and ReLU as one Triton GEMM kernel.
+This is vertical fusion between the bias add and ReLU. The external GEMM is a
+separate stage. If Task 04 native matmul mode is enabled, Inductor can emit the
+matmul with bias and ReLU fused into the same Triton kernel's epilogue.
 
 ### Attention pattern
 
@@ -113,9 +151,9 @@ dependent GEMMs into one kernel.
 The detailed comparison is in
 [horizontal_vs_vertical_fusion.md](horizontal_vs_vertical_fusion.md).
 
-In this task, the clearest vertical fusion is the bias+ReLU epilogue after the
-matmul. The softmax kernel is a reduction plus pointwise epilogue fused into
-one persistent reduction kernel.
+In this task, the clearest vertical fusion is the bias add fused with ReLU in
+the pointwise kernel after the matmul. The softmax kernel is a reduction plus
+pointwise epilogue fused into one persistent reduction kernel.
 
 ## Check
 

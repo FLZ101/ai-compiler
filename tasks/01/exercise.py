@@ -27,7 +27,22 @@ def starter_traceable_gated_scale(x: torch.Tensor, threshold: float) -> torch.Te
       - Zero graph breaks under `torch._dynamo.explain(...)` and `torch.compile(..., fullgraph=True)`.
     """
     # TODO: Replace Python `if ... .item()` with tensor predicate ops (`torch.where`).
-    return broken_gated_scale(x, threshold)
+    # Status: Finished.
+    y = torch.nn.functional.silu(x)
+    # In the original branch, .item() converts the already-computed mean to
+    # a Python float. Python compares two floats, so PyTorch's dtype rules
+    # do not round the threshold. .item() does not recover precision lost
+    # while computing the mean; it preserves the value stored in the tensor.
+
+    # Without the cast, PyTorch rounds threshold to the mean's dtype. For a
+    # float16 mean of 1.0, threshold=0.9999 rounds to 1.0, so the strict `>`
+    # flips from true to false and selects 0.5 instead of 2.0.
+    # Widen the scalar after the reduction to preserve the original comparison.
+
+    # The predicate is a scalar bool tensor. where picks a scale on-device,
+    # avoiding the GPU-to-CPU sync and Python branch that break Dynamo's graph.
+    scale = torch.where(y.mean().to(torch.float64) > threshold, 2.0, 0.5)
+    return y * scale  # Broadcast the selected scalar across y.
 
 
 def solution_traceable_gated_scale(x: torch.Tensor, threshold: float) -> torch.Tensor:

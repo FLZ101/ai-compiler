@@ -22,10 +22,16 @@ def starter_extract_2d_patches_zero_copy(
     """
     # TODO: Compute (num_h, num_w) and the 4D strides from x.stride(0), x.stride(1),
     # then return torch.as_strided(x, size=..., stride=...).
-    H, W = x.shape
-    num_h = (H - patch_h) // stride_h + 1
-    num_w = (W - patch_w) // stride_w + 1
-    return x.new_zeros((num_h, num_w, patch_h, patch_w))
+    # Status: Finished.
+    h, w = x.shape
+    row_stride, col_stride = x.stride()
+    num_h = (h - patch_h) // stride_h + 1
+    num_w = (w - patch_w) // stride_w + 1
+    return torch.as_strided(
+        x,
+        size=(num_h, num_w, patch_h, patch_w),
+        stride=(stride_h * row_stride, stride_w * col_stride, row_stride, col_stride),
+    )
 
 
 def solution_extract_2d_patches_zero_copy(
@@ -51,8 +57,19 @@ def starter_time_cuda_callable_ms(fn, *args, warmup: int = 5, rep: int = 20) -> 
       3. Synchronize the device before calling `start.elapsed_time(end)` and divide by `rep`.
     """
     # TODO: Implement accurate CUDA-event benchmarking excluding warmup.
-    del fn, args, warmup, rep
-    return -1.0
+    # Status: Finished.
+    for _ in range(warmup):
+        fn(*args)
+    torch.cuda.synchronize()
+
+    start = torch.cuda.Event(enable_timing=True)
+    end = torch.cuda.Event(enable_timing=True)
+    start.record()
+    for _ in range(rep):
+        fn(*args)
+    end.record()
+    torch.cuda.synchronize()
+    return start.elapsed_time(end) / rep
 
 
 def solution_time_cuda_callable_ms(fn, *args, warmup: int = 5, rep: int = 20) -> float:
