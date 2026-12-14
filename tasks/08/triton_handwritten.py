@@ -30,6 +30,12 @@ def matmul_kernel(
     BLOCK_N: tl.constexpr,
     BLOCK_K: tl.constexpr,
 ):
+
+    # The launch grid sets the number of programs along each axis.
+    # tl.program_id(0) gives this program's zero-based coordinate on axis 0:
+    # with grid=(1024,), the IDs run from 0 to 1023. The 0 selects the axis,
+    # not a particular program or thread.
+
     # One program computes one BLOCK_M x BLOCK_N output tile. Inductor's
     # generated matmul uses the same program/tile mapping, except that it
     # usually picks block sizes via autotuning instead of hardcoding them.
