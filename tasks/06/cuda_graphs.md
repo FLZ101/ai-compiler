@@ -27,6 +27,36 @@ With CUDA Graphs:
 
 The recorded operations become one replayable unit.
 
+## CUDA Runtime C API example
+
+Capture two GPU kernels: `scale` multiplies each element by 2, then `bias_relu`
+adds 1 and clamps negative results to zero. The input copy, both kernels, and
+output copy run in order on one stream. Each `cudaGraphLaunch` submits all
+four operations.
+
+The [graph driver](../../cuda/graphs/graph.c) uses the CUDA Runtime C API.
+The [kernels and launch wrappers](../../cuda/graphs/kernels.cu) are compiled
+with `nvcc` as part of the [CUDA CMake project](../../cuda/CMakeLists.txt).
+
+Build and run from the repository root with CMake 3.18+ and CUDA Toolkit 12+:
+
+```sh
+make cuda
+./cuda/build/cuda_graph
+```
+
+`make cuda` also generates `cuda/build/compile_commands.json` for editor tools.
+Use `make cuda-clean` to remove only the CUDA build directory.
+
+```text
+replay 1: first=0 last=1025
+replay 2: first=0 last=1027
+```
+
+The input values change between replays, but the captured buffer addresses and
+launch dimensions stay fixed. Synchronize before reading the output or
+rewriting the pinned host buffer for the next replay.
+
 ## Why it helps
 
 Each normal kernel launch has CPU and CUDA driver overhead. If a model contains

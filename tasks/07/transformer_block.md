@@ -8,6 +8,7 @@ kernels are taking time.
 
 - `tasks/07/transformer_block.py`
 - `tasks/07/transformer_block.md`
+- [Profiling tools comparison and usage examples](profiling_tools.md)
 
 ## Run
 

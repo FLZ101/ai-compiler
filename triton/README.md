@@ -47,6 +47,8 @@ Or directly with `.venv`:
 
 ## Curriculum Map
 
+For a cross-task reference, see [Triton launch configurations](../tasks/06/launch_configurations.md).
+
 | Task | Topic | Essentials & Concepts | Internals & Hardware |
 | --- | --- | --- | --- |
 | [`00`](00/vector_add.md) | **SPMD Model & 1D Vector Add** | `@triton.jit`, `tl.program_id`, `tl.num_programs`, `tl.arange`, `tl.constexpr`, pointer arithmetic, boundary `mask`, `other`, grid lambdas | CUDA thread vs Triton program; power-of-2 block invariant; `LDG.E.128` vectorization |

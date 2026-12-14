@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 240" role="img" aria-labelledby="title description" style="color-scheme: light dark">
+  <title id="title">Software pipelining with two buffer slots</title>
+  <desc id="description">Load chunk 0 into slot 0, then compute it while loading chunk 1 into slot 1. Compute chunk 1 while reusing slot 0 to load chunk 2. Finally, compute chunk 2.</desc>
+
+  <g font-family="system-ui, sans-serif" fill="currentColor">
+    <g text-anchor="middle" font-size="12" font-weight="650" letter-spacing="1.5">
+      <text x="204" y="26">FILL</text>
+      <text x="468" y="26">STEADY STATE</text>
+      <text x="732" y="26">DRAIN</text>
+    </g>
+    <path d="M126 37h156m20 0h332m20 0h156" fill="none" stroke="currentColor" opacity=".35"/>
+    <path d="M116 49v143m176-143v143m176-143v143m176-143v143m176-143v143" fill="none" stroke="currentColor" stroke-dasharray="3 5" opacity=".3"/>
+
+    <g font-size="15" font-weight="650">
+      <text x="16" y="96">Load</text>
+      <text x="16" y="163">Compute</text>
+    </g>
+
+    <g style="fill: var(--accent, currentColor); stroke: var(--accent, currentColor)" fill-opacity=".10" stroke-opacity=".55" stroke-dasharray="4 3">
+      <rect x="126" y="65" width="156" height="50" rx="8"/>
+      <rect x="302" y="65" width="156" height="50" rx="8"/>
+      <rect x="478" y="65" width="156" height="50" rx="8"/>
+    </g>
+    <g style="fill: var(--success, currentColor); stroke: var(--success, currentColor)" fill-opacity=".17" stroke-opacity=".65">
+      <rect x="302" y="132" width="156" height="50" rx="8"/>
+      <rect x="478" y="132" width="156" height="50" rx="8"/>
+      <rect x="654" y="132" width="156" height="50" rx="8"/>
+    </g>
+
+    <g text-anchor="middle" font-size="15" font-weight="600">
+      <text x="204" y="86">Chunk 0<tspan x="204" dy="17" font-size="12" font-weight="400">into slot 0</tspan></text>
+      <text x="380" y="86">Chunk 1<tspan x="380" dy="17" font-size="12" font-weight="400">into slot 1</tspan></text>
+      <text x="556" y="86">Chunk 2<tspan x="556" dy="17" font-size="12" font-weight="400">into slot 0</tspan></text>
+      <text x="380" y="153">Chunk 0<tspan x="380" dy="17" font-size="12" font-weight="400">from slot 0</tspan></text>
+      <text x="556" y="153">Chunk 1<tspan x="556" dy="17" font-size="12" font-weight="400">from slot 1</tspan></text>
+      <text x="732" y="153">Chunk 2<tspan x="732" dy="17" font-size="12" font-weight="400">from slot 0</tspan></text>
+    </g>
+
+    <text x="16" y="218" font-size="13">Time</text>
+    <path d="M116 213H820m-7-5 7 5-7 5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+  </g>
+</svg>

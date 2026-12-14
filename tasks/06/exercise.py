@@ -2,7 +2,7 @@
 
 Run:
   make run SCRIPT=tasks/06/exercise.py
-  make run SCRIPT=tasks/06/exercise.py -- --check-solution
+  .venv/bin/python tasks/06/exercise.py --check-solution
 """
 
 from __future__ import annotations
@@ -20,17 +20,21 @@ def starter_run_cudagraph_step_history(
 ) -> list[torch.Tensor]:
     """Run `compiled_fn` (compiled with `mode='reduce-overhead'`) across `xs` and retain every output!
 
-    Pitfall:
-      `mode="reduce-overhead"` reuses static output buffers across replays unless PyTorch knows
-      a new step began or outputs are cloned before the next replay overwrites the static buffer.
-
-    Requirements:
-      - Call `torch.compiler.cudagraph_mark_step_begin()` before each invocation AND `.clone()`
-        saved outputs that outlive the step so earlier history entries are never overwritten.
+    Mark each step explicitly and clone graph-owned outputs before another step can reuse their
+    storage. Marking a step boundary alone does not preserve previous outputs.
     """
     # TODO: Mark step boundaries and clone outputs that are stored in a list across steps.
-    del compiled_fn, w1, w2
-    return [torch.zeros_like(xs[0]) for _ in xs]
+    outputs: list[torch.Tensor] = []
+    for x in xs:
+        # Tell PyTorch this forward starts a new step instead of relying on its heuristic.
+        torch.compiler.cudagraph_mark_step_begin()
+        out = compiled_fn(x, w1, w2)
+
+        # Appending out directly would only save a reference to the graph's output buffer.
+        # A later replay may overwrite that buffer. Clone outside the compiled call so
+        # each history entry has its own storage and keeps this step's values.
+        outputs.append(out.clone())
+    return outputs
 
 
 def solution_run_cudagraph_step_history(

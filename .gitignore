@@ -9,3 +9,4 @@ tasks/**/output/
 tasks/**/fusion_output/
 tasks/**/*.log
 artifacts/
+/cuda/build/

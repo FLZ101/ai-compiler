@@ -2,7 +2,7 @@
 
 Run:
   make run SCRIPT=tasks/07/exercise.py
-  make run SCRIPT=tasks/07/exercise.py -- --check-solution
+  .venv/bin/python tasks/07/exercise.py --check-solution
 """
 
 from __future__ import annotations
@@ -13,17 +13,30 @@ from torch.profiler import ProfilerActivity, profile
 
 
 def starter_top_cuda_events(fn, *args, active_iters: int = 5) -> list[tuple[str, float]]:
-    """Profile `fn(*args)` on CPU+CUDA and return `(event_key, device_time_total_us)` sorted descending.
+    """Return `(event_key, self_device_time_total_us)` pairs, highest time first.
 
-    Requirements:
-      1. Warm up `fn(*args)` 3 times and `torch.cuda.synchronize()` before entering `profile(...)`.
-      2. Profile `active_iters` iterations with `[ProfilerActivity.CPU, ProfilerActivity.CUDA]`.
-      3. Filter `prof.key_averages()` to events with `device_time_total > 0` (or `self_device_time_total > 0`),
-         sort descending by `self_device_time_total`, and return `(evt.key, evt.self_device_time_total)`.
+    Warm up three times before profiling `active_iters` calls on CPU and CUDA. Keep only
+    events with positive self device time, which excludes time attributed to child events.
     """
     # TODO: Run warmup + torch.profiler.profile and extract sorted CUDA kernel/op timings.
-    del fn, args, active_iters
-    return []
+    # Keep one-time compilation and warmup GPU work out of the measured region.
+    for _ in range(3):
+        fn(*args)
+    torch.cuda.synchronize()
+
+    with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
+        for _ in range(active_iters):
+            fn(*args)
+        # CUDA launches are asynchronous; finish the work before closing the trace.
+        torch.cuda.synchronize()
+
+    events = [
+        (evt.key, float(evt.self_device_time_total))
+        for evt in prof.key_averages()
+        if evt.self_device_time_total > 0
+    ]
+    events.sort(key=lambda item: item[1], reverse=True)
+    return events
 
 
 def solution_top_cuda_events(fn, *args, active_iters: int = 5) -> list[tuple[str, float]]:

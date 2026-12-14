@@ -56,6 +56,9 @@ variants = {
     "reduce-overhead": torch.compile(model, mode="reduce-overhead"),
 }
 
+# eval() selects evaluation behavior; inference_mode() separately disables autograd
+# and skips view tracking and version-counter updates for inference tensors.
+# Use the same context for the eager reference, warmups, timings, and profiler.
 with torch.inference_mode():
     eager_out = model(x)
     torch.cuda.synchronize()

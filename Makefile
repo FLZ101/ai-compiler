@@ -34,11 +34,13 @@ TRITON_ENV :=
 PIP_INDEX_ARGS := --index-url $(PYTORCH_INDEX_URL)
 endif
 
+CMAKE ?= cmake
+
 SCRIPT ?=
 LOG_DIR ?= $(dir $(SCRIPT))debug
 LOG_FILE ?= $(LOG_DIR)/$(basename $(notdir $(SCRIPT))).log
 
-.PHONY: venv check shell run run-log torchao format-python precommit clean help
+.PHONY: venv check shell run run-log torchao format-python precommit cuda cuda-clean clean help
 
 $(VENV_MARKER):
 	$(PYTHON) -m venv $(VENV)
@@ -77,7 +79,14 @@ format-python: venv
 precommit: venv
 	$(VENV_PRE_COMMIT) run --all-files
 
-clean:
+cuda:
+	$(CMAKE) -S cuda -B cuda/build -DCMAKE_CUDA_COMPILER="$(NVCC)"
+	$(CMAKE) --build cuda/build
+
+cuda-clean:
+	rm -rf cuda/build
+
+clean: cuda-clean
 	rm -rf $(VENV) .pytest_cache .ruff_cache
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 
@@ -91,4 +100,6 @@ help:
 	@echo "  make torchao       Install TorchAO for the quantization tasks"
 	@echo "  make format-python Format Python sources with black from .venv"
 	@echo "  make precommit      Run pre-commit on all files"
-	@echo "  make clean      Remove the virtualenv and Python caches"
+	@echo "  make cuda          Build the CUDA examples in cuda/build"
+	@echo "  make cuda-clean    Remove the CUDA examples build directory"
+	@echo "  make clean         Remove the virtualenv, Python caches, and CUDA build directory"
