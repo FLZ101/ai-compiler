@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 866" width="1120" height="866" role="img" aria-labelledby="title desc" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">End-to-End IR Transformation of torch.relu(x @ w + b)</title>
+  <desc id="desc">Five-step transformation of matmul_bias_relu across TorchDynamo FX, AOTAutograd ATen FX, pre-fusion Inductor IR op0 and op1, post-fusion FusedSchedulerNode op0_op1, and generated Triton kernel plus Python wrapper launch.</desc>
+
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="866" rx="14" fill="url(#bgGrad)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <rect x="20" y="18" width="1080" height="62" rx="10" fill="#0f172a"/>
+  <text x="40" y="45" fill="#f8fafc" font-size="18" font-weight="700" font-family="'JetBrains Mono', 'Fira Code', monospace">torch.relu(x @ w + b) — IR Lowering &amp; Fusion Trace</text>
+  <text x="40" y="66" fill="#94a3b8" font-size="12.5">How three ATen ops become two Inductor loop nodes, fuse into op0_op1, and emit one Triton GEMM + epilogue kernel</text>
+
+  <rect x="774" y="29" width="308" height="40" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="928" y="46" text-anchor="middle" fill="#38bdf8" font-size="11.2" font-weight="600" font-family="'JetBrains Mono', monospace">x, w: f32[256, 256] · b: f32[256]</text>
+  <text x="928" y="62" text-anchor="middle" fill="#cbd5e1" font-size="10.8" font-family="'JetBrains Mono', monospace">triton.native_matmul = True</text>
+
+  <!-- PANEL 1: Python + Guards -->
+  <rect x="20" y="96" width="290" height="238" rx="12" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="20" y="96" width="290" height="34" rx="12" fill="#dbeafe"/>
+  <path d="M 20 118 L 310 118 L 310 130 L 20 130 Z" fill="#dbeafe"/>
+  <text x="34" y="118" fill="#1e3a8a" font-size="13" font-weight="700">1. Python Call + Dynamo Guards</text>
+
+  <rect x="34" y="142" width="262" height="62" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="44" y="160" fill="#64748b" font-size="10.5" font-family="'JetBrains Mono', monospace">@torch.compile</text>
+  <text x="44" y="177" fill="#0f172a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">def matmul_bias_relu(x, w, b):</text>
+  <text x="68" y="194" fill="#1d4ed8" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">return torch.relu(x @ w + b)</text>
+
+  <rect x="34" y="214" width="262" height="106" rx="7" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="44" y="232" fill="#1e40af" font-size="10.8" font-weight="700">GuardBuilder (guards.py)</text>
+  <text x="44" y="249" fill="#334155" font-size="10.2" font-family="'JetBrains Mono', monospace">• TENSOR_MATCH L['x'], L['w']:</text>
+  <text x="54" y="264" fill="#475569" font-size="10" font-family="'JetBrains Mono', monospace">cuda:0, f32, [256,256], [256,1]</text>
+  <text x="44" y="281" fill="#334155" font-size="10.2" font-family="'JetBrains Mono', monospace">• TENSOR_MATCH L['b']: [256]</text>
+  <text x="44" y="298" fill="#334155" font-size="10.2" font-family="'JetBrains Mono', monospace">• NO_TENSOR_ALIASING(b, w, x)</text>
+  <text x="44" y="313" fill="#64748b" font-size="9.8">+ GLOBAL_STATE (grad_mode, tf32)</text>
+
+  <line x1="310" y1="215" x2="348" y2="215" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <!-- PANEL 2: FX ATen Graph -->
+  <rect x="354" y="96" width="332" height="238" rx="12" fill="#ffffff" stroke="#5eead4" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="354" y="96" width="332" height="34" rx="12" fill="#ccfbf1"/>
+  <path d="M 354 118 L 686 118 L 686 130 L 354 130 Z" fill="#ccfbf1"/>
+  <text x="368" y="118" fill="#134e4a" font-size="13" font-weight="700">2. Exported ATen FX Graph</text>
+
+  <text x="368" y="148" fill="#0f766e" font-size="10.5" font-weight="600" font-family="'JetBrains Mono', monospace">fx_graph_readable.py (3 ATen nodes)</text>
+
+  <rect x="368" y="158" width="304" height="122" rx="7" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.2"/>
+  <text x="378" y="178" fill="#475569" font-size="10.3" font-family="'JetBrains Mono', monospace">def forward(arg0_1, arg1_1, arg2_1):</text>
+  <text x="400" y="198" fill="#0f766e" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace">mm = aten.mm.default(arg0_1, arg1_1)</text>
+  <text x="400" y="218" fill="#0f766e" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace">add = aten.add.Tensor(mm, arg2_1)</text>
+  <text x="400" y="238" fill="#0f766e" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace">relu = aten.relu.default(add)</text>
+  <text x="400" y="258" fill="#475569" font-size="10.3" font-family="'JetBrains Mono', monospace">return (relu,)</text>
+  <text x="378" y="273" fill="#64748b" font-size="9.8">Pure functional ATen ops; FakeTensor shapes</text>
+
+  <rect x="368" y="290" width="304" height="32" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="378" y="310" fill="#334155" font-size="10.3">Lowered by <tspan font-family="'JetBrains Mono', monospace" font-weight="600">GraphLowering.run_node</tspan> (graph.py)</text>
+
+  <line x1="686" y1="215" x2="724" y2="215" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrowIndigo)"/>
+
+  <!-- PANEL 3: Pre-Fusion Inductor IR -->
+  <rect x="730" y="96" width="370" height="238" rx="12" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="730" y="96" width="370" height="34" rx="12" fill="#e0e7ff"/>
+  <path d="M 730 118 L 1100 118 L 1100 130 L 730 130 Z" fill="#e0e7ff"/>
+  <text x="744" y="118" fill="#312e81" font-size="13" font-weight="700">3. Pre-Fusion IR (ir_pre_fusion.txt)</text>
+
+  <rect x="744" y="140" width="342" height="72" rx="7" fill="#eef2ff" stroke="#818cf8" stroke-width="1.2"/>
+  <text x="754" y="157" fill="#312e81" font-size="10.8" font-weight="700" font-family="'JetBrains Mono', monospace">op0: SchedulerNode(ComputedBuffer) → buf0</text>
+  <text x="754" y="174" fill="#334155" font-size="10.2" font-family="'JetBrains Mono', monospace">ranges={p0:256, p1:256, p2:256} # 2D + K</text>
+  <text x="754" y="191" fill="#4338ca" font-size="10.2" font-family="'JetBrains Mono', monospace">ops.dot(load(arg0_1), load(arg1_1))</text>
+  <text x="754" y="206" fill="#b91c1c" font-size="10.2" font-weight="600" font-family="'JetBrains Mono', monospace">ops.store_reduction('buf0', ...) # HBM write</text>
+
+  <line x1="915" y1="212" x2="915" y2="236" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="3,2" marker-end="url(#arrowRed)"/>
+  <rect x="926" y="215" width="158" height="19" rx="4" fill="#fee2e2" stroke="#fca5a5" stroke-width="1"/>
+  <text x="1005" y="228" text-anchor="middle" fill="#b91c1c" font-size="9.8" font-weight="700">MemoryDep('buf0')</text>
+
+  <rect x="744" y="240" width="342" height="82" rx="7" fill="#eef2ff" stroke="#818cf8" stroke-width="1.2"/>
+  <text x="754" y="257" fill="#312e81" font-size="10.8" font-weight="700" font-family="'JetBrains Mono', monospace">op1: SchedulerNode(ComputedBuffer) → buf1</text>
+  <text x="754" y="274" fill="#334155" font-size="10.2" font-family="'JetBrains Mono', monospace">ranges={p0:256, p1:256} # pointwise fused</text>
+  <text x="754" y="291" fill="#b91c1c" font-size="10.2" font-weight="600" font-family="'JetBrains Mono', monospace">ops.load('buf0') + ops.load('arg2_1')</text>
+  <text x="754" y="308" fill="#4338ca" font-size="10.2" font-family="'JetBrains Mono', monospace">ops.relu(...) → ops.store('buf1', ...)</text>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 915 334 L 915 362 L 225 362 L 225 388" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrowAmber)"/>
+  <rect x="408" y="350" width="318" height="23" rx="6" fill="#fef3c7" stroke="#fcd34d" stroke-width="1.2"/>
+  <text x="567" y="365" text-anchor="middle" fill="#92400e" font-size="10.8" font-weight="700" font-family="'JetBrains Mono', monospace">Scheduler.fuse_nodes(op0, op1) → op0_op1</text>
+
+  <!-- PANEL 4: Post-Fusion IR -->
+  <rect x="20" y="394" width="410" height="281" rx="12" fill="#ffffff" stroke="#fcd34d" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <rect x="20" y="394" width="410" height="34" rx="12" fill="#fef3c7"/>
+  <path d="M 20 416 L 430 416 L 430 428 L 20 428 Z" fill="#fef3c7"/>
+  <text x="34" y="416" fill="#78350f" font-size="13" font-weight="700">4. Post-Fusion IR (ir_post_fusion.txt)</text>
+
+  <rect x="34" y="440" width="382" height="174" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.4"/>
+  <text x="46" y="460" fill="#92400e" font-size="11.2" font-weight="700" font-family="'JetBrains Mono', monospace">op0_op1: FusedSchedulerNode(op0, op1)</text>
+  <text x="46" y="479" fill="#334155" font-size="10.3" font-family="'JetBrains Mono', monospace">met_dependencies: [arg0_1, arg1_1, arg2_1]</text>
+  <text x="46" y="496" fill="#334155" font-size="10.3" font-family="'JetBrains Mono', monospace">unmet_dependencies: []</text>
+
+  <rect x="46" y="508" width="358" height="44" rx="6" fill="#ffffff" stroke="#fcd34d" stroke-width="1"/>
+  <text x="56" y="525" fill="#78350f" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace">snodes[0] = op0</text>
+  <text x="166" y="525" fill="#92400e" font-size="10.2" font-family="'JetBrains Mono', monospace">(2D tile + K reduction)</text>
+  <text x="56" y="542" fill="#78350f" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace">snodes[1] = op1</text>
+  <text x="166" y="542" fill="#92400e" font-size="10.2" font-family="'JetBrains Mono', monospace">(bias add + ReLU epilogue)</text>
+
+  <rect x="46" y="560" width="358" height="44" rx="6" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
+  <text x="56" y="577" fill="#166534" font-size="10.5" font-weight="700">Key Optimization: buf0 has no external users</text>
+  <text x="56" y="594" fill="#15803d" font-size="10.2">Accumulator stays in registers; buf0 HBM round-trip elided</text>
+
+  <rect x="34" y="624" width="382" height="38" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="46" y="641" fill="#334155" font-size="10.2"><tspan font-family="'JetBrains Mono', monospace" font-weight="600">scheduler.py:FusedSchedulerNode</tspan> groups both loop</text>
+  <text x="46" y="655" fill="#64748b" font-size="10">bodies into one SIMDKernel scheduling unit</text>
+
+  <line x1="430" y1="534" x2="468" y2="534" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrowPurple)"/>
+
+  <!-- PANEL 5: Generated Triton Kernel + Python Wrapper -->
+  <rect x="474" y="394" width="626" height="452" rx="12" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <rect x="474" y="394" width="626" height="34" rx="12" fill="#ede9fe"/>
+  <path d="M 474 416 L 1100 416 L 1100 428 L 474 428 Z" fill="#ede9fe"/>
+  <text x="488" y="416" fill="#4c1d95" font-size="13" font-weight="700">5. Generated Code (output_code.py excerpts)</text>
+
+  <rect x="488" y="440" width="312" height="393" rx="8" fill="#f5f3ff" stroke="#a78bfa" stroke-width="1.2"/>
+  <text x="498" y="458" fill="#5b21b6" font-size="11" font-weight="700">Triton kernel</text>
+  <text x="498" y="474" fill="#64748b" font-size="10">TritonKernel.codegen_kernel (codegen/triton.py)</text>
+
+  <g id="triton-kernel" font-family="'JetBrains Mono', monospace" font-size="10" fill="#e2e8f0">
+    <rect x="498" y="483" width="292" height="340" rx="6" fill="#1e1b4b"/>
+    <text x="508" y="501" fill="#c4b5fd">@triton.jit</text>
+    <text x="508" y="515">def triton_red_fused_add_mm_relu_0(</text>
+    <text x="532" y="529">in_out_ptr0, in_ptr0, in_ptr1, in_ptr2,</text>
+    <text x="532" y="543">ynumel, xnumel, r0_numel,</text>
+    <text x="532" y="557">YBLOCK: tl.constexpr,</text>
+    <text x="532" y="571">XBLOCK: tl.constexpr,</text>
+    <text x="532" y="585">R0_BLOCK: tl.constexpr,</text>
+    <text x="508" y="599">):</text>
+    <text x="532" y="613" fill="#a5b4fc">... # tile offsets and masks</text>
+    <text x="532" y="627">_tmp6 = tl.full(</text>
+    <text x="556" y="641">[YBLOCK, XBLOCK], 0, tl.float32)</text>
+    <text x="532" y="655">for r0_offset in tl.range(</text>
+    <text x="556" y="669">0, r0_numel, R0_BLOCK):</text>
+    <text x="556" y="683" fill="#a5b4fc">... # load and reshape tiles</text>
+    <text x="556" y="697" fill="#fde047">tmp4 = tl.dot(tmp2, tmp3,</text>
+    <text x="580" y="711" fill="#fde047">input_precision="ieee")</text>
+    <text x="556" y="725">_tmp6 = _tmp6 + tmp4</text>
+    <text x="532" y="739" fill="#fcd34d">tmp8 = tl.load(in_ptr2 + x1, xmask)</text>
+    <text x="532" y="753" fill="#fcd34d">tmp9 = _tmp6[:, :, None] + tmp8</text>
+    <text x="532" y="767" fill="#fcd34d">tmp11 = tl.maximum(</text>
+    <text x="556" y="781" fill="#fcd34d">0, tmp9, tl.PropagateNan.ALL)</text>
+    <text x="532" y="795" fill="#6ee7b7">tl.store(in_out_ptr0 + x1 + 256 * y0,</text>
+    <text x="556" y="809" fill="#6ee7b7">tmp11, xmask &amp; ymask)</text>
+  </g>
+
+  <rect x="810" y="440" width="276" height="351" rx="8" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.2"/>
+  <text x="820" y="458" fill="#065f46" font-size="11" font-weight="700">Runner.call</text>
+  <text x="820" y="474" fill="#64748b" font-size="10">PythonWrapperCodegen.generate (wrapper.py)</text>
+
+  <g id="host-wrapper" font-family="'JetBrains Mono', monospace" font-size="9.8" fill="#e2e8f0">
+    <rect x="816" y="483" width="264" height="298" rx="6" fill="#0f172a"/>
+    <text x="824" y="501">def call(self, args):</text>
+    <text x="844" y="515">arg0_1, arg1_1, arg2_1 = args</text>
+    <text x="844" y="529">args.clear()</text>
+    <text x="844" y="543" fill="#94a3b8">... # shape and stride checks</text>
+    <text x="844" y="557">with torch.cuda._DeviceGuard(0):</text>
+    <text x="864" y="571">torch.cuda.set_device(0)</text>
+    <text x="864" y="585" fill="#38bdf8">buf0 = empty_strided_cuda(</text>
+    <text x="884" y="599" fill="#38bdf8">(256, 256), (256, 1),</text>
+    <text x="884" y="613" fill="#38bdf8">torch.float32,</text>
+    <text x="864" y="627" fill="#38bdf8">)</text>
+    <text x="864" y="641" fill="#6ee7b7">buf1 = buf0</text>
+    <text x="864" y="655">del buf0</text>
+    <text x="864" y="669">raw_stream0 = get_raw_stream(0)</text>
+    <text x="864" y="683" fill="#fde047">triton_red_fused_add_mm_relu_0.run(</text>
+    <text x="884" y="697">buf1, arg0_1, arg1_1, arg2_1,</text>
+    <text x="884" y="711">256, 256, 256,</text>
+    <text x="884" y="725">stream=raw_stream0,</text>
+    <text x="864" y="739">)</text>
+    <text x="844" y="767" fill="#6ee7b7">return (buf1,)</text>
+  </g>
+</svg>

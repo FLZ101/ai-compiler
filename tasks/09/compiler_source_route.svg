@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 710" width="1120" height="710" role="img" aria-labelledby="title desc" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">PyTorch 2 and Triton Compiler Source-Code Route</title>
+  <desc id="desc">Ordered six-stage execution route from @torch.compile frame interception in TorchDynamo through AOTAutograd, TorchInductor lowering, Scheduler fusion, TritonKernel and PythonWrapperCodegen emission, to Triton JIT compilation into PTX and cubin.</desc>
+
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="dynamoBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="aotBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="irBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#4338ca"/>
+    </linearGradient>
+    <linearGradient id="schedBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="codegenBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="tritonBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#7c3aed"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="710" rx="14" fill="url(#bgGrad)" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <rect x="20" y="18" width="1080" height="62" rx="10" fill="#0f172a"/>
+  <text x="40" y="45" fill="#f8fafc" font-size="18" font-weight="700">PyTorch 2 + Triton Compiler Source-Code Route</text>
+  <text x="40" y="66" fill="#94a3b8" font-size="12.5">Execution order across site-packages/torch and site-packages/triton on a @torch.compile call</text>
+
+  <rect x="748" y="29" width="334" height="40" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="915" y="46" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="600" font-family="'JetBrains Mono', 'Fira Code', monospace">make run SCRIPT=tasks/09/source_trace.py</text>
+  <text x="915" y="62" text-anchor="middle" fill="#cbd5e1" font-size="11">Resolves exact file:line in active .venv</text>
+
+  <!-- STAGE 1: TorchDynamo -->
+  <rect x="24" y="100" width="320" height="236" rx="12" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="24" y="100" width="320" height="36" rx="12" fill="url(#dynamoBar)"/>
+  <path d="M 24 124 L 344 124 L 344 136 L 24 136 Z" fill="url(#dynamoBar)"/>
+  <text x="38" y="123" fill="#ffffff" font-size="13.5" font-weight="700">1. TorchDynamo: Frame &amp; Bytecode</text>
+
+  <rect x="38" y="148" width="292" height="42" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="48" y="165" fill="#1e3a8a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_dynamo/eval_frame.py</text>
+  <text x="48" y="182" fill="#334155" font-size="10.5">_optimize_catch_errors — CPython frame hook</text>
+
+  <rect x="38" y="197" width="292" height="42" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="48" y="214" fill="#1e3a8a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_dynamo/symbolic_convert.py</text>
+  <text x="48" y="231" fill="#334155" font-size="10.5">InstructionTranslator · VariableTracker stack</text>
+
+  <rect x="38" y="246" width="292" height="42" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="48" y="263" fill="#1e3a8a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">output_graph.py · guards.py</text>
+  <text x="48" y="280" fill="#334155" font-size="10.5">OutputGraph (FX) + GuardBuilder (C++ guards)</text>
+
+  <text x="40" y="321" fill="#1d4ed8" font-size="10.5" font-weight="600">Logs: TORCH_LOGS="bytecode,guards,graph_breaks"</text>
+
+  <line x1="344" y1="218" x2="394" y2="218" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <rect x="348" y="191" width="44" height="20" rx="4" fill="#dbeafe" stroke="#93c5fd" stroke-width="1"/>
+  <text x="370" y="205" text-anchor="middle" fill="#1e40af" font-size="9.5" font-weight="700">FX GM</text>
+
+  <!-- STAGE 2: AOTAutograd -->
+  <rect x="400" y="100" width="320" height="236" rx="12" fill="#ffffff" stroke="#5eead4" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="400" y="100" width="320" height="36" rx="12" fill="url(#aotBar)"/>
+  <path d="M 400 124 L 720 124 L 720 136 L 400 136 Z" fill="url(#aotBar)"/>
+  <text x="414" y="123" fill="#ffffff" font-size="13.5" font-weight="700">2. AOTAutograd: Export &amp; Joint AD</text>
+
+  <rect x="414" y="148" width="292" height="54" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+  <text x="424" y="165" fill="#134e4a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_functorch/aot_autograd.py</text>
+  <text x="424" y="181" fill="#334155" font-size="10.5">aot_function · aot_module_simplified</text>
+  <text x="424" y="196" fill="#475569" font-size="10">FakeTensor trace, Core ATen decomp, functionalize</text>
+
+  <rect x="414" y="210" width="292" height="44" rx="6" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+  <text x="424" y="227" fill="#134e4a" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_functorch/partitioners.py</text>
+  <text x="424" y="244" fill="#334155" font-size="10.5">min_cut_rematerialization_partition (FW / BW)</text>
+
+  <rect x="414" y="262" width="292" height="34" rx="6" fill="#ccfbf1" stroke="#5eead4" stroke-width="1"/>
+  <text x="424" y="283" fill="#115e59" font-size="10.5" font-weight="600">Inference skips joint backward; exports pure FW</text>
+
+  <text x="416" y="321" fill="#0f766e" font-size="10.5" font-weight="600">Logs: TORCH_LOGS="aot_graphs,aot_joint_graph"</text>
+
+  <line x1="720" y1="218" x2="770" y2="218" stroke="#0d9488" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <rect x="724" y="191" width="44" height="20" rx="4" fill="#ccfbf1" stroke="#5eead4" stroke-width="1"/>
+  <text x="746" y="205" text-anchor="middle" fill="#115e59" font-size="9.5" font-weight="700">ATen FX</text>
+
+  <!-- STAGE 3: Inductor Front End & Lowering -->
+  <rect x="776" y="100" width="320" height="236" rx="12" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="776" y="100" width="320" height="36" rx="12" fill="url(#irBar)"/>
+  <path d="M 776 124 L 1096 124 L 1096 136 L 776 136 Z" fill="url(#irBar)"/>
+  <text x="790" y="123" fill="#ffffff" font-size="13.5" font-weight="700">3. Inductor Front End &amp; Lowering</text>
+
+  <rect x="790" y="148" width="292" height="44" rx="6" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+  <text x="800" y="165" fill="#312e81" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_inductor/compile_fx.py</text>
+  <text x="800" y="182" fill="#334155" font-size="10.5">compile_fx · compile_fx_inner + post-grad passes</text>
+
+  <rect x="790" y="200" width="292" height="54" rx="6" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1"/>
+  <text x="800" y="217" fill="#312e81" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_inductor/graph.py</text>
+  <text x="800" y="233" fill="#334155" font-size="10.5">GraphLowering.run_node → lowerings[aten_op]</text>
+  <text x="800" y="248" fill="#475569" font-size="10">Emits Pointwise, Reduction, ComputedBuffer, Extern</text>
+
+  <rect x="790" y="262" width="292" height="34" rx="6" fill="#e0e7ff" stroke="#a5b4fc" stroke-width="1"/>
+  <text x="800" y="283" fill="#3730a3" font-size="10" font-weight="600">Dumps: fx_graph_readable.py → ir_pre_fusion.txt</text>
+
+  <text x="792" y="321" fill="#4338ca" font-size="10.5" font-weight="600">Logs: TORCH_LOGS="post_grad_graphs,ir_pre_fusion"</text>
+
+  <!-- Connector 3 -> 4 -->
+  <path d="M 936 336 L 936 364 L 184 364 L 184 390" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#arrowIndigo)"/>
+  <rect x="415" y="352" width="290" height="23" rx="6" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.2"/>
+  <text x="560" y="367" text-anchor="middle" fill="#3730a3" font-size="10.5" font-weight="700" font-family="'JetBrains Mono', monospace">V.graph.buffers (loop-level Inductor IR)</text>
+
+  <!-- STAGE 4: Scheduler & Fusion -->
+  <rect x="24" y="396" width="320" height="236" rx="12" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="24" y="396" width="320" height="36" rx="12" fill="url(#schedBar)"/>
+  <path d="M 24 420 L 344 420 L 344 432 L 24 432 Z" fill="url(#schedBar)"/>
+  <text x="38" y="419" fill="#ffffff" font-size="13.5" font-weight="700">4. Inductor Scheduler &amp; Fusion</text>
+
+  <rect x="38" y="444" width="292" height="54" rx="6" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+  <text x="48" y="461" fill="#78350f" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_inductor/scheduler.py</text>
+  <text x="48" y="477" fill="#334155" font-size="10.5">Scheduler · MemoryDep read/write analysis</text>
+  <text x="48" y="492" fill="#475569" font-size="10">Scheduler.fuse_nodes (vertical &amp; sibling fusion)</text>
+
+  <rect x="38" y="506" width="292" height="44" rx="6" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+  <text x="48" y="523" fill="#78350f" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">SchedulerNode → FusedSchedulerNode</text>
+  <text x="48" y="540" fill="#334155" font-size="10.5">Eliminates intermediate HBM buffer round-trips</text>
+
+  <rect x="38" y="558" width="292" height="34" rx="6" fill="#fef3c7" stroke="#fcd34d" stroke-width="1"/>
+  <text x="48" y="579" fill="#92400e" font-size="10" font-weight="600">Dump: ir_post_fusion.txt (1 node = 1 kernel)</text>
+
+  <text x="40" y="617" fill="#b45309" font-size="10.5" font-weight="600">Logs: TORCH_LOGS="ir_post_fusion,fusion"</text>
+
+  <line x1="344" y1="514" x2="394" y2="514" stroke="#d97706" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <rect x="347" y="487" width="46" height="20" rx="4" fill="#fef3c7" stroke="#fcd34d" stroke-width="1"/>
+  <text x="370" y="501" text-anchor="middle" fill="#92400e" font-size="9.5" font-weight="700">snodes</text>
+
+  <!-- STAGE 5: Triton Codegen & Wrapper -->
+  <rect x="400" y="396" width="320" height="236" rx="12" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="400" y="396" width="320" height="36" rx="12" fill="url(#codegenBar)"/>
+  <path d="M 400 420 L 720 420 L 720 432 L 400 432 Z" fill="url(#codegenBar)"/>
+  <text x="414" y="419" fill="#ffffff" font-size="13.5" font-weight="700">5. Triton Codegen &amp; Host Wrapper</text>
+
+  <rect x="414" y="444" width="292" height="54" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1"/>
+  <text x="424" y="461" fill="#4c1d95" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_inductor/codegen/triton.py</text>
+  <text x="424" y="477" fill="#334155" font-size="10.5">TritonScheduling · TritonKernel.codegen_kernel</text>
+  <text x="424" y="492" fill="#475569" font-size="10">TritonOverrides.dot → tl.dot + register epilogue</text>
+
+  <rect x="414" y="506" width="292" height="44" rx="6" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1"/>
+  <text x="424" y="523" fill="#4c1d95" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">torch/_inductor/codegen/wrapper.py</text>
+  <text x="424" y="540" fill="#334155" font-size="10.5">PythonWrapperCodegen — allocs, reuse, .run(...)</text>
+
+  <rect x="414" y="558" width="292" height="34" rx="6" fill="#ede9fe" stroke="#c4b5fd" stroke-width="1"/>
+  <text x="424" y="579" fill="#5b21b6" font-size="10" font-weight="600">Dump: output_code.py (@triton.jit + Runner.call)</text>
+
+  <text x="416" y="617" fill="#6d28d9" font-size="10.5" font-weight="600">Logs: TORCH_LOGS="output_code,+inductor"</text>
+
+  <line x1="720" y1="514" x2="770" y2="514" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrowPurple)"/>
+  <rect x="723" y="487" width="46" height="20" rx="4" fill="#ede9fe" stroke="#c4b5fd" stroke-width="1"/>
+  <text x="746" y="501" text-anchor="middle" fill="#5b21b6" font-size="9.5" font-weight="700">@jit py</text>
+
+  <!-- STAGE 6: Triton Compiler & GPU Launch -->
+  <rect x="776" y="396" width="320" height="236" rx="12" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.4" filter="url(#cardShadow)"/>
+  <rect x="776" y="396" width="320" height="36" rx="12" fill="url(#tritonBar)"/>
+  <path d="M 776 420 L 1096 420 L 1096 432 L 776 432 Z" fill="url(#tritonBar)"/>
+  <text x="790" y="419" fill="#ffffff" font-size="13.5" font-weight="700">6. Triton Compiler &amp; CUDA Launch</text>
+
+  <rect x="790" y="444" width="292" height="44" rx="6" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+  <text x="800" y="461" fill="#064e3b" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">triton/runtime/jit.py</text>
+  <text x="800" y="478" fill="#334155" font-size="10.5">JITFunction — AST capture, specialization &amp; cache</text>
+
+  <rect x="790" y="496" width="292" height="54" rx="6" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1"/>
+  <text x="800" y="513" fill="#064e3b" font-size="11" font-weight="700" font-family="'JetBrains Mono', monospace">triton/compiler/compiler.py</text>
+  <text x="800" y="529" fill="#334155" font-size="10.5">compile() — TTIR → TTGIR → LLIR → PTX → cubin</text>
+  <text x="800" y="544" fill="#475569" font-size="10">CachingAutotuner benchmarks X/Y/R0_BLOCK configs</text>
+
+  <rect x="790" y="558" width="292" height="34" rx="6" fill="#d1fae5" stroke="#6ee7b7" stroke-width="1"/>
+  <text x="800" y="579" fill="#065f46" font-size="10" font-weight="600">cuLaunchKernel launches compiled cubin on stream</text>
+
+  <text x="792" y="617" fill="#047857" font-size="10.5" font-weight="600">Env: TRITON_KERNEL_DUMP=1 TRITON_DUMP_DIR=...</text>
+
+  <!-- Fast-path footer -->
+  <rect x="24" y="648" width="1072" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="36" y="657" width="144" height="26" rx="6" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
+  <text x="108" y="674" text-anchor="middle" fill="#166534" font-size="11" font-weight="700">Subsequent Calls</text>
+  <text x="194" y="674" fill="#0f172a" font-size="11">C++ <tspan font-family="'JetBrains Mono', monospace" font-weight="600">RootGuardManager</tspan> verifies tensor shapes/strides/dtypes in microseconds → on guard hit, skips Stages 1–6 and runs <tspan font-family="'JetBrains Mono', monospace" font-weight="600">Runner.call(args)</tspan>.</text>
+</svg>

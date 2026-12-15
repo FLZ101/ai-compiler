@@ -81,7 +81,7 @@ tasks/
 | **06** | `tasks/06/` | **Compile Modes & Autotuning**: `default`, `reduce-overhead` (`cudagraph_mark_step_begin`), `max-autotune`, launch-bound small-GEMM workloads |
 | **07** | `tasks/07/` | **Profiling**: Transformer block instrumentation with `torch.profiler`, Nsight Systems (`nsys`), and Nsight Compute (`ncu`) |
 | **08** | `tasks/08/` | **Hand-Written Triton vs Inductor**: 2D block-tiled FP16 GEMM + fused bias/ReLU epilogue vs Inductor codegen |
-| **09** | `tasks/09/` | **Compiler Source Trace**: Navigating `OutputGraph`, `aot_function`, `FusedSchedulerNode`, `TritonKernel.codegen`, and wrapper emission in installed `torch` source |
+| **09** | `tasks/09/` | **Compiler Source Trace**: Navigating `OutputGraph`, `aot_function`, `FusedSchedulerNode`, `TritonKernel.codegen_kernel`, and wrapper emission in installed `torch` & `triton` source |
 | **10** | `tasks/10/` | **C10 Dispatcher & Subclasses**: `DispatchKeySet`, `TorchDispatchMode` FLOP counter, zero-memory `FakeTensorMode`, and traceable INT8 `Tensor._make_wrapper_subclass` (`__tensor_flatten__`) |
 | **11** | `tasks/11/` | **Autograd Engine**: Dynamic `grad_fn` tape, `_version` mutation safety, `saved_tensors_hooks` INT8 activation compression, `autograd.Function` + `gradcheck`, `checkpoint`, `compiled_autograd` |
 | **12** | `tasks/12/` | **Dynamic Shapes & `SymInt`**: `ShapeEnv`, `0/1` specialization rule, `mark_dynamic` vs `dynamic=True`, Python scalar recompile traps, frame counters |
