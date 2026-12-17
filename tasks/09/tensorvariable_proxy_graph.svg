@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="500" viewBox="0 0 1240 500" role="img" aria-labelledby="title desc" font-family="Inter,Segoe UI,sans-serif">
+  <title id="title">TensorVariables and their FX proxies</title>
+  <desc id="desc">Each box is a Dynamo TensorVariable. Its proxy points to the corresponding FX graph value. Inputs x and w produce a matmul TensorVariable; that result and bias b produce an add TensorVariable; ReLU produces the returned TensorVariable.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0L10 4L0 8Z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="1240" height="500" rx="18" fill="#f8fafc"/>
+  <text x="28" y="34" font-size="19" font-weight="700" fill="#0f172a">Dynamo values and FX graph values</text>
+  <text x="28" y="58" font-size="13" fill="#475569">Each box is a TensorVariable. Its proxy identifies the matching FX graph value.</text>
+
+  <g fill="none" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M275 142H320V175H380"/>
+    <path d="M275 294H330V215H380"/>
+    <path d="M610 195H700"/>
+    <path d="M275 406H665V245H700"/>
+    <path d="M930 195H1000"/>
+  </g>
+  <g font-size="12" font-weight="600" fill="#475569">
+    <text x="322" y="130">x</text>
+    <text x="331" y="310">w</text>
+    <text x="635" y="185">matmul result</text>
+    <text x="470" y="392">bias b</text>
+    <text x="946" y="185">sum</text>
+  </g>
+
+  <g>
+    <rect x="40" y="92" width="235" height="100" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="2"/>
+    <text x="56" y="115" font-size="12" font-weight="700" fill="#4338ca">TensorVariable</text>
+    <text x="56" y="138" font-size="14" font-weight="700" fill="#1e293b">value: x</text>
+    <text x="56" y="160" font-size="12" fill="#334155">proxy → FX %l_x_</text>
+    <text x="56" y="179" font-size="12" fill="#475569">shape [256, 256]</text>
+
+    <rect x="40" y="244" width="235" height="100" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="2"/>
+    <text x="56" y="267" font-size="12" font-weight="700" fill="#4338ca">TensorVariable</text>
+    <text x="56" y="290" font-size="14" font-weight="700" fill="#1e293b">value: w</text>
+    <text x="56" y="312" font-size="12" fill="#334155">proxy → FX %l_w_</text>
+    <text x="56" y="331" font-size="12" fill="#475569">shape [256, 256]</text>
+
+    <rect x="40" y="356" width="235" height="100" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="2"/>
+    <text x="56" y="379" font-size="12" font-weight="700" fill="#4338ca">TensorVariable</text>
+    <text x="56" y="402" font-size="14" font-weight="700" fill="#1e293b">value: b</text>
+    <text x="56" y="424" font-size="12" fill="#334155">proxy → FX %l_b_</text>
+    <text x="56" y="443" font-size="12" fill="#475569">shape [256]</text>
+
+    <rect x="380" y="135" width="230" height="120" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="2"/>
+    <text x="396" y="159" font-size="12" font-weight="700" fill="#4338ca">TensorVariable</text>
+    <text x="396" y="184" font-size="14" font-weight="700" fill="#1e293b">value: x @ w</text>
+    <text x="396" y="208" font-size="12" fill="#334155">proxy → FX %matmul</text>
+    <text x="396" y="232" font-size="12" fill="#475569">shape [256, 256]</text>
+
+    <rect x="700" y="135" width="230" height="120" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="2"/>
+    <text x="716" y="159" font-size="12" font-weight="700" fill="#4338ca">TensorVariable</text>
+    <text x="716" y="184" font-size="14" font-weight="700" fill="#1e293b">value: matmul + b</text>
+    <text x="716" y="208" font-size="12" fill="#334155">proxy → FX %add</text>
+    <text x="716" y="232" font-size="12" fill="#475569">shape [256, 256]</text>
+
+    <rect x="1000" y="135" width="210" height="120" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="2"/>
+    <text x="1016" y="159" font-size="12" font-weight="700" fill="#4338ca">TensorVariable</text>
+    <text x="1016" y="184" font-size="14" font-weight="700" fill="#1e293b">value: ReLU(sum)</text>
+    <text x="1016" y="208" font-size="12" fill="#334155">proxy → FX %relu</text>
+    <text x="1016" y="232" font-size="12" fill="#475569">returned [256, 256]</text>
+  </g>
+
+  <text x="28" y="482" font-size="12" fill="#475569">Arrows show which TensorVariable values feed each operation; each proxy points to that value's FX graph node.</text>
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 360" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <title id="title">AOTAutograd: prepare, capture, and compile graphs</title>
+  <desc id="desc">AOTAutograd makes inputs explicit, captures an ATen graph, selects inference or autograd handling, and passes the result to the backend compiler.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8fafc"/><stop offset="1" stop-color="#ecfdf5"/></linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5 0 9Z" fill="#64748b"/></marker>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity=".10"/></filter>
+  </defs>
+  <rect width="1120" height="360" rx="18" fill="url(#bg)"/>
+  <text x="32" y="40" fill="#0f172a" font-size="22" font-weight="700">2 · AOTAutograd</text>
+  <text x="32" y="64" fill="#475569" font-size="13">Capture an ATen graph ahead of execution, then compile the forward path and, when needed, backward.</text>
+  <g filter="url(#shadow)">
+    <rect x="30" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#5eead4"/>
+    <rect x="30" y="108" width="238" height="36" rx="12" fill="#0f766e"/><path d="M30 132h238v12H30" fill="#0f766e"/>
+    <text x="48" y="132" fill="#fff" font-size="14" font-weight="700">A1 · Prepare</text>
+    <text x="48" y="174" fill="#134e4a" font-size="13" font-weight="600">Fake inputs + explicit params</text>
+    <text x="48" y="198" fill="#475569" font-size="12">Track shape and metadata</text>
+    <text x="48" y="220" fill="#475569" font-size="12">without running real GPU work</text>
+
+    <rect x="310" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#5eead4"/>
+    <rect x="310" y="108" width="238" height="36" rx="12" fill="#0f766e"/><path d="M310 132h238v12H310" fill="#0f766e"/>
+    <text x="328" y="132" fill="#fff" font-size="14" font-weight="700">A2 · Capture</text>
+    <text x="328" y="174" fill="#134e4a" font-size="13" font-weight="600">AOT graph capture</text>
+    <text x="328" y="198" fill="#475569" font-size="12">Functionalize mutations and</text>
+    <text x="328" y="220" fill="#475569" font-size="12">normalize / decompose as needed</text>
+
+    <rect x="590" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#5eead4"/>
+    <rect x="590" y="108" width="238" height="36" rx="12" fill="#0f766e"/><path d="M590 132h238v12H590" fill="#0f766e"/>
+    <text x="608" y="132" fill="#fff" font-size="14" font-weight="700">A3 · Choose path</text>
+    <text x="608" y="174" fill="#134e4a" font-size="13" font-weight="600">Inference or autograd</text>
+    <text x="608" y="198" fill="#475569" font-size="12">Training may partition forward</text>
+    <text x="608" y="220" fill="#475569" font-size="12">and backward graphs</text>
+
+    <rect x="870" y="108" width="220" height="150" rx="12" fill="#fff" stroke="#5eead4"/>
+    <rect x="870" y="108" width="220" height="36" rx="12" fill="#0f766e"/><path d="M870 132h220v12H870" fill="#0f766e"/>
+    <text x="888" y="132" fill="#fff" font-size="14" font-weight="700">A4 · Compile</text>
+    <text x="888" y="174" fill="#134e4a" font-size="13" font-weight="600">Backend compiler</text>
+    <text x="888" y="198" fill="#475569" font-size="12">Receives compiler-ready</text>
+    <text x="888" y="220" fill="#475569" font-size="12">forward / backward graph</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="270" y1="184" x2="302" y2="184"/><line x1="550" y1="184" x2="582" y2="184"/><line x1="830" y1="184" x2="862" y2="184"/>
+  </g>
+  <text x="32" y="304" fill="#334155" font-size="13" font-weight="600">Input: Dynamo FX graph</text>
+  <text x="1088" y="304" text-anchor="end" fill="#334155" font-size="13" font-weight="600">Example output: inference ATen FX graph</text>
+</svg>

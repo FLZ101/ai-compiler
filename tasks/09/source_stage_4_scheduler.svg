@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 360" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <title id="title">Inductor scheduler: dependencies, ordering, and fusion</title>
+  <desc id="desc">Inductor IR operations become scheduler nodes, dependencies determine legal order, eligible nodes are fused, and the backend receives scheduled groups.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fffbeb"/><stop offset="1" stop-color="#fff7ed"/></linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5 0 9Z" fill="#64748b"/></marker>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity=".10"/></filter>
+  </defs>
+  <rect width="1120" height="360" rx="18" fill="url(#bg)"/>
+  <text x="32" y="40" fill="#0f172a" font-size="22" font-weight="700">4 · Scheduling and fusion</text>
+  <text x="32" y="64" fill="#475569" font-size="13">Respect data dependencies, then combine operations when the fusion is legal and useful.</text>
+  <g filter="url(#shadow)">
+    <rect x="30" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#fcd34d"/>
+    <rect x="30" y="108" width="238" height="36" rx="12" fill="#d97706"/><path d="M30 132h238v12H30" fill="#d97706"/>
+    <text x="48" y="132" fill="#fff" font-size="14" font-weight="700">S1 · Make nodes</text>
+    <text x="48" y="174" fill="#78350f" font-size="13" font-weight="600">SchedulerNode</text>
+    <text x="48" y="198" fill="#475569" font-size="12">Wraps IR operations as work</text>
+    <text x="48" y="220" fill="#475569" font-size="12">the scheduler can reason about</text>
+
+    <rect x="310" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#fcd34d"/>
+    <rect x="310" y="108" width="238" height="36" rx="12" fill="#d97706"/><path d="M310 132h238v12H310" fill="#d97706"/>
+    <text x="328" y="132" fill="#fff" font-size="14" font-weight="700">S2 · Build order</text>
+    <text x="328" y="174" fill="#78350f" font-size="13" font-weight="600">Read / write dependencies</text>
+    <text x="328" y="198" fill="#475569" font-size="12">A consumer must follow the</text>
+    <text x="328" y="220" fill="#475569" font-size="12">producer of the data it reads</text>
+
+    <rect x="590" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#fcd34d"/>
+    <rect x="590" y="108" width="238" height="36" rx="12" fill="#d97706"/><path d="M590 132h238v12H590" fill="#d97706"/>
+    <text x="608" y="132" fill="#fff" font-size="14" font-weight="700">S3 · Test fusion</text>
+    <text x="608" y="174" fill="#78350f" font-size="13" font-weight="600">Legality + priority</text>
+    <text x="608" y="198" fill="#475569" font-size="12">Check candidates and merge</text>
+    <text x="608" y="220" fill="#475569" font-size="12">compatible nodes</text>
+
+    <rect x="870" y="108" width="220" height="150" rx="12" fill="#fff" stroke="#fcd34d"/>
+    <rect x="870" y="108" width="220" height="36" rx="12" fill="#d97706"/><path d="M870 132h220v12H870" fill="#d97706"/>
+    <text x="888" y="132" fill="#fff" font-size="14" font-weight="700">S4 · Fused group</text>
+    <text x="888" y="174" fill="#78350f" font-size="13" font-weight="600">FusedSchedulerNode</text>
+    <text x="888" y="198" fill="#475569" font-size="12">Passed to the chosen</text>
+    <text x="888" y="220" fill="#475569" font-size="12">code-generation backend</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="270" y1="184" x2="302" y2="184"/><line x1="550" y1="184" x2="582" y2="184"/><line x1="830" y1="184" x2="862" y2="184"/>
+  </g>
+  <text x="32" y="304" fill="#334155" font-size="13" font-weight="600">Input: Inductor IR operations</text>
+  <text x="1088" y="304" text-anchor="end" fill="#334155" font-size="13" font-weight="600">Output: ordered scheduler nodes / fused groups</text>
+</svg>

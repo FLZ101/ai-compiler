@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 360" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <title id="title">Inductor code generation: Triton kernel and host wrapper</title>
+  <desc id="desc">Scheduled groups are lowered to Triton code; the Python wrapper prepares arguments, allocates outputs, and invokes the kernel with a launch grid and stream.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#faf5ff"/><stop offset="1" stop-color="#f5f3ff"/></linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L9 5 0 9Z" fill="#64748b"/></marker>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity=".10"/></filter>
+  </defs>
+  <rect width="1120" height="360" rx="18" fill="url(#bg)"/>
+  <text x="32" y="40" fill="#0f172a" font-size="22" font-weight="700">5 · Kernel and wrapper generation</text>
+  <text x="32" y="64" fill="#475569" font-size="13">Emit both the GPU kernel and the host-side Python that prepares and launches it.</text>
+  <g filter="url(#shadow)">
+    <rect x="30" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#c4b5fd"/>
+    <rect x="30" y="108" width="238" height="36" rx="12" fill="#7c3aed"/><path d="M30 132h238v12H30" fill="#7c3aed"/>
+    <text x="48" y="132" fill="#fff" font-size="14" font-weight="700">C1 · Route scheduled group</text>
+    <text x="48" y="174" fill="#4c1d95" font-size="13" font-weight="600">SIMD / Triton backend</text>
+    <text x="48" y="198" fill="#475569" font-size="12">Sends pre-fused nodes to</text>
+    <text x="48" y="220" fill="#475569" font-size="12">kernel generation</text>
+
+    <rect x="310" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#c4b5fd"/>
+    <rect x="310" y="108" width="238" height="36" rx="12" fill="#7c3aed"/><path d="M310 132h238v12H310" fill="#7c3aed"/>
+    <text x="328" y="132" fill="#fff" font-size="14" font-weight="700">C2 · Emit kernel</text>
+    <text x="328" y="174" fill="#4c1d95" font-size="13" font-weight="600">TritonKernel</text>
+    <text x="328" y="198" fill="#475569" font-size="12">Writes `@triton.jit` code</text>
+    <text x="328" y="220" fill="#475569" font-size="12">and launch metadata</text>
+
+    <rect x="590" y="108" width="238" height="150" rx="12" fill="#fff" stroke="#c4b5fd"/>
+    <rect x="590" y="108" width="238" height="36" rx="12" fill="#7c3aed"/><path d="M590 132h238v12H590" fill="#7c3aed"/>
+    <text x="608" y="132" fill="#fff" font-size="14" font-weight="700">C3 · Build wrapper</text>
+    <text x="608" y="174" fill="#4c1d95" font-size="13" font-weight="600">PythonWrapperCodegen</text>
+    <text x="608" y="198" fill="#475569" font-size="12">Prepares buffers, arguments,</text>
+    <text x="608" y="220" fill="#475569" font-size="12">grid, and CUDA stream</text>
+
+    <rect x="870" y="108" width="220" height="150" rx="12" fill="#fff" stroke="#c4b5fd"/>
+    <rect x="870" y="108" width="220" height="36" rx="12" fill="#7c3aed"/><path d="M870 132h220v12H870" fill="#7c3aed"/>
+    <text x="888" y="132" fill="#fff" font-size="14" font-weight="700">C4 · Generated module</text>
+    <text x="888" y="174" fill="#4c1d95" font-size="13" font-weight="600">`output_code.py`</text>
+    <text x="888" y="198" fill="#475569" font-size="12">Kernel definitions + callable</text>
+    <text x="888" y="220" fill="#475569" font-size="12">host wrapper</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2" marker-end="url(#arrow)">
+    <line x1="270" y1="184" x2="302" y2="184"/><line x1="550" y1="184" x2="582" y2="184"/><line x1="830" y1="184" x2="862" y2="184"/>
+  </g>
+  <text x="32" y="304" fill="#334155" font-size="13" font-weight="600">Input: scheduled groups</text>
+  <text x="1088" y="304" text-anchor="end" fill="#334155" font-size="13" font-weight="600">Output: JIT kernel source + host launch code</text>
+</svg>

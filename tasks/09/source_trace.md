@@ -3,6 +3,7 @@
 Tasks 01–08 examine each `torch.compile` stage from the outside—through FX graphs, Inductor IR dumps, generated Triton code, and GPU profiles. Task 09 maps those artifacts directly onto the Python implementation files inside `.venv/lib/python*/site-packages/torch` and `site-packages/triton` so you can set breakpoints, inspect heuristics, or trace how any PyTorch operator lowers to GPU instructions.
 
 Companion guides in this directory:
+- [source_code_analysis_guide.md](source_code_analysis_guide.md) — a visual, self-contained walkthrough with source excerpts for each compile stage.
 - [execution_trace.md](execution_trace.md) — concrete artifact-by-artifact trace of `torch.relu(x @ w + b)` (`tasks/09/trace_example.py`) across all representations.
 - [tracing_examples.md](tracing_examples.md) — isolated bytecode-to-FX studies (`tasks/09/tracing_examples.py`) showing how Dynamo's symbolic stack machine handles Python control flow, containers, and graph breaks.
 
