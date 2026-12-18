@@ -1,0 +1,29 @@
+while_loop_body_graph_0_op0: SchedulerNode(ComputedBuffer)
+while_loop_body_graph_0_op0.writes = [MemoryDep('while_loop_body_graph_0_buf0', d0, {d0: 1024})]
+while_loop_body_graph_0_op0.unmet_dependencies = []
+while_loop_body_graph_0_op0.met_dependencies = [MemoryDep('while_loop_body_graph_0_arg0_1', d0, {d0: 1024})]
+while_loop_body_graph_0_op0.min_input_distance = 0
+while_loop_body_graph_0_op0.max_input_distance = 0
+while_loop_body_graph_0_op0.outputs = [
+    while_loop_body_graph_0_buf0: ComputedBuffer
+    while_loop_body_graph_0_buf0.layout = FixedLayout('cuda:0', torch.float32, size=[1024], stride=[1])
+    while_loop_body_graph_0_buf0.users = [NodeUser(node=OUTPUT, can_inplace=False, is_weak=False)]
+]
+while_loop_body_graph_0_op0.group.device = cuda:0
+while_loop_body_graph_0_op0.group.iteration = (1024, 1)
+while_loop_body_graph_0_op0.sizes = ([1024], [])
+while_loop_body_graph_0_arg0_1_layout = FixedLayout('cuda:0', torch.float32, size=[1024], stride=[1])
+while_loop_body_graph_0_buf0_layout = FixedLayout('cuda:0', torch.float32, size=[1024], stride=[1])
+class while_loop_body_graph_0_op0_loop_body:
+    var_ranges = {p0: 1024}
+    index0 = p0
+    def body(self, ops):
+        get_index = self.get_index('index0')
+        load = ops.load('while_loop_body_graph_0_arg0_1', get_index)
+        constant = ops.constant(1.0, torch.float32)
+        add = ops.add(load, constant)
+        get_index_1 = self.get_index('index0')
+        store = ops.store('while_loop_body_graph_0_buf0', get_index_1, add, None)
+        return store
+
+

@@ -19,6 +19,19 @@ inputs `x` and `w` shaped 256 × 256 and a length-256 bias `b`.
   <text x="28" y="166" font-size="12" fill="#334155">Input: Python function call</text><text x="1092" y="166" text-anchor="end" font-size="12" fill="#334155">Output: FX GraphModule and assumptions for reuse</text>
 </svg>
 
+**Static or dynamic tracing?** `torch.compile` uses **guarded symbolic
+tracing at runtime**. It is dynamic in *when* capture happens: wrapping the
+function does not trace its body. The wrapper installs Dynamo's frame callback
+when you call the function (D1). It is symbolic in *how* capture happens:
+Dynamo interprets Python bytecode and records tensor operations as FX nodes
+instead of recording an ordinary eager run (D2). Later calls can reuse the
+compiled result if its guards pass, or trigger a new trace if no cached
+result matches (D4).
+
+`dynamic=False` controls **shape specialization**, not when tracing happens.
+It asks `torch.compile` to specialize on concrete sizes; capture still happens
+at runtime.
+
 **D1 — Wrap the original function.** Applying `@torch.compile` passes
 `matmul_bias_relu` to Dynamo's optimizer. This creates a wrapper; it does not
 run the function body yet.
@@ -49,7 +62,6 @@ def compile(
 ```
 
 ```python
-# Module-level example: install a trace callback for twice.
 import sys
 
 def twice(value):
@@ -117,7 +129,6 @@ CPython 3.12 declarations in `cpython/pystate.h` and `cpython/ceval.h`.
 eligible Python helper:
 
 ```python
-# Module-level functions; compiled_f wraps f.
 import torch
 
 def g(x):
@@ -166,7 +177,6 @@ that the `BINARY_OP` handler updates the translator's stack rather than
 returning a tensor result.
 
 ```python
-# InstructionTranslatorBase.run
 class InstructionTranslatorBase:
     def run(self):
         ...
@@ -175,7 +185,6 @@ class InstructionTranslatorBase:
 ```
 
 ```python
-# InstructionTranslatorBase.BINARY_OP
 class InstructionTranslatorBase:
     def BINARY_OP(self, inst: Instruction) -> None:
         assert inst.arg is not None
@@ -188,7 +197,6 @@ excerpt. `dis.dis` hides inline cache instructions by default, which is why
 offsets are not consecutive.
 
 ```text
-# Disassembly of matmul_bias_relu
  0 RESUME                   0
  2 LOAD_GLOBAL              1 (NULL + torch)
 12 LOAD_ATTR                2 (relu)
@@ -227,7 +235,6 @@ refers to placeholder `%l_x_`. After `x @ w`, the result is another
 ![TensorVariables and their corresponding FX proxies](tensorvariable_proxy_graph.svg)
 
 ```python
-# TensorVariable.__init__
 class TensorVariable(VariableTracker):
     """A torch.Tensor input or an intermediate value in the FX graph"""
 
@@ -248,7 +255,6 @@ Context: `Proxy` keeps references to the FX node and tracer it uses to extend
 the graph. The node stores the operation and its inputs.
 
 ```python
-# Proxy.__init__
 class Proxy:
     def __init__(self, node: Node, tracer=None):
         ...
@@ -275,23 +281,22 @@ operands from its stack. Each holds a proxy to its input placeholder: `x` holds
 `%l_x_`, and `w` holds `%l_w_`. The request to the tracer is:
 
 ```text
-# Request passed by BuiltinVariable.call_function to OutputGraph.create_proxy
 kind:   "call_function"
 target: operator.matmul
 args:   (%l_x_, %l_w_)
 kwargs: {}
 ```
 
-The current tracer is Dynamo's `SubgraphTracer`, a subclass of
-`torch.fx.Tracer`. Its `create_proxy` delegates to FX's `TracerBase.create_proxy`.
-That base method converts the argument proxies to FX nodes, then calls
-`self.create_node(...)`. Since `self` is still the `SubgraphTracer`, Python
-dispatches to `SubgraphTracer.create_node`; its override delegates to
-`TracerBase.create_node`, which inserts the node through `self.graph.create_node(...)`.
-The new node is named `%matmul` and wrapped in a `Proxy`. That proxy refers to
-the recorded operation, not a computed matrix. Dynamo wraps it in a
-`TensorVariable` for the following `+` bytecode. Fake-tensor propagation
-supplies result metadata, including the `[256, 256]` shape.
+The active tracer is Dynamo's `SubgraphTracer`, a subclass of `torch.fx.Tracer`.
+It delegates to FX's `TracerBase.create_proxy`, which unwraps the input proxies
+into their FX nodes and calls `self.create_node(...)`. Because `self` is still
+the `SubgraphTracer`, its override runs first. It calls `TracerBase.create_node`,
+which inserts `%matmul` into the graph via `self.graph.create_node(...)`.
+
+FX returns a `Proxy` for `%matmul`, not a computed matrix. Dynamo wraps that
+proxy in a `TensorVariable` so the next `+` instruction can use it as an operand.
+Fake-tensor propagation determines the result metadata, including its
+`[256, 256]` shape, without running a real matrix multiplication.
 
 Source: `torch/_dynamo/utils.py`, `proxy_args_kwargs`;
 `torch/_dynamo/variables/tensor.py`, `TensorVariable.as_proxy`;
@@ -476,7 +481,6 @@ def meta_mm(a, b, out_dtype: torch.dtype | None = None):
 ![Dynamo FX graph showing tensor placeholders, operations, shapes, and data flow](dynamo_fx_graph.svg)
 
 ```text
-# Captured FX graph for matmul_bias_relu
 graph():
     %l_x_ : torch.Tensor [num_users=1] = placeholder[target=L_x_]
     %l_w_ : torch.Tensor [num_users=1] = placeholder[target=L_w_]
@@ -499,15 +503,22 @@ shape `[256, 256]`; `operator.add` broadcasts the bias along the 256 rows.
 Each node has one user because this example is a straight chain, and the
 returned `%relu` is the graph output.
 
-**D4 — Record when the graph can be reused.** While wrapping inputs and
-interpreting bytecode, Dynamo collects guards for assumptions the graph relies
-on. For a tensor input, `VariableBuilder.wrap_tensor` installs a
-`TENSOR_MATCH` guard. It checks relevant tensor properties such as dtype,
-device, shape, stride, and `requires_grad`; `ShapeEnv` separately creates checks
-for symbolic-shape relationships. After tracing, `CheckFunctionManager` turns
-the collected guards into a runtime guard manager. A later call reuses the
-compiled graph only if those checks pass; otherwise Dynamo traces another
-version.
+**D4 — How guards work.** A guard is a check that tells Dynamo whether a
+cached compiled version is valid for the current call. Collecting guard
+assumptions, building the checks, and running them happen at different points:
+
+1. **During tracing:** Dynamo builds the FX graph and collects the assumptions
+   it makes along the way. For example, `VariableBuilder.wrap_tensor` records
+   a `TENSOR_MATCH` guard for relevant input metadata, and `ShapeEnv` records
+   symbolic-shape constraints.
+2. **After tracing:** `CheckFunctionManager` turns the collected assumptions
+   into executable checks. Dynamo caches the guard manager alongside the
+   compiled code. It can also sanity-check the guards against the inputs it
+   just traced.
+3. **On a later call:** Dynamo checks the guards for cached versions before
+   running their compiled code. On a hit, it runs the matching version without
+   building another FX graph. If no version matches, it can trace again and
+   build a new cache entry.
 
 Typical guards include:
 
@@ -559,8 +570,319 @@ class CheckFunctionManager:
 ```
 
 Example: a guard can require `x` to remain a CUDA `float32` tensor of shape
-`[256, 256]` and stride `[256, 1]`, with gradients disabled. If a later call
-has a different guarded property, Dynamo must not blindly reuse code compiled
-for these assumptions; it can trace another version. With dynamic shapes,
-ShapeEnv guards the required relationships between dimensions instead of
-always requiring the same concrete sizes.
+`[256, 256]` and stride `[256, 1]`, with `requires_grad=False`. A later call
+that changes one of those properties cannot use that cached version. With
+dynamic shapes, `ShapeEnv` can guard on relationships between dimensions
+instead of requiring the original concrete sizes.
+
+## Python control flow: `if` and `while`
+
+Dynamo interprets Python jumps as part of D2. If it can resolve a condition
+during tracing, it follows that path and records only the operations it visits.
+On reuse, D4 checks the inputs that determined the branch or loop count; it
+does not rerun the original Python control flow.
+
+The first examples use CPU tensors and a backend that prints the FX graph
+Dynamo captured, then runs it without further compiler lowering. The
+stage-by-stage trace uses the default Inductor backend. Run the blocks in order.
+
+**Python values: select a branch or unroll a loop.**
+
+```python
+import torch
+
+def show_fx(gm, example_inputs):
+    print(gm.graph)
+    return gm.forward
+
+def choose(x, add):
+    if add:
+        return x + 1
+    return x - 1
+
+def repeat(x, n):
+    i = 0
+    while i < n:
+        x = x + 1
+        i += 1
+    return x
+
+x = torch.tensor([0])
+compiled_choose = torch.compile(choose, backend=show_fx, fullgraph=True)
+compiled_choose(x, True)   # One add node.
+compiled_choose(x, False)  # A separate graph with one sub node.
+
+compiled_repeat = torch.compile(repeat, backend=show_fx,
+                                fullgraph=True, dynamic=False)
+compiled_repeat(x, 3)  # Three add nodes, no loop node.
+compiled_repeat(x, 2)  # A separate graph with two add nodes.
+```
+
+At a conditional jump, Dynamo's `generic_jump` checks the symbolic stack
+value. For a known Python value, it can decide whether to jump. The same
+mechanism lets Dynamo revisit the `while` body for each iteration; the
+example specializes on `n`, so the recorded graph has a fixed number of adds.
+
+**Tensor shapes: guard on the outcome.** A shape test can be resolved using
+the example shape even when the size is symbolic. For this example, the first
+graph can be reused as long as its shape guards, including `x.shape[0] > 4`,
+hold. The comparison itself does not become an FX branch.
+
+```python
+def choose_by_shape(x):
+    if x.shape[0] > 4:
+        return x + 1
+    return x - 1
+
+compiled_shape = torch.compile(choose_by_shape, backend=show_fx,
+                               fullgraph=True, dynamic=True)
+compiled_shape(torch.zeros(6))  # Captures the add branch.
+compiled_shape(torch.zeros(8))  # Reuses the add graph; no new FX printout.
+compiled_shape(torch.zeros(3))  # Captures the sub branch.
+```
+
+**How guards check `if` and `while`.** Run the examples with
+`TORCH_LOGS=guards` to see the checks. In the log, `L[...]` refers to a local
+variable in the Python frame, such as a function argument.
+
+| Trace | Guard on the cached version | What the graph contains |
+| --- | --- | --- |
+| `if add:` with `add=True` | `TRUE_MATCH: L['add'] == True` | Only `x + 1` |
+| `while i < n:` with `n=3` and `dynamic=False` | `EQUALS_MATCH: L['n'] == 3` | Three adds, no loop |
+| `if x.shape[0] > 4:` with size `6` and `dynamic=True` | `LAMBDA_GUARD: 5 <= L['x'].size()[0]` | Only `x + 1` |
+
+For `while`, Dynamo evaluates `i < n` as it traces each iteration. On reuse,
+it checks `n == 3` once, not `i < n` three times. For the shape `if`, size
+`8` satisfies the same inequality as size `6`, so both can use the add graph.
+Passing the control-flow guard is not enough on its own: the other guards
+for that cached version, such as dtype and device checks, must also pass.
+
+**Tensor contents: a graph break unless you use structured control flow.**
+
+```python
+def choose_by_data(x):
+    if x.sum() > 0:
+        return x + 1
+    return x - 1
+
+def repeat_by_data(x):
+    while x.sum() < 3:
+        x = x + 1
+    return x
+
+for fn in (choose_by_data, repeat_by_data):
+    # Try fullgraph first so the default run cannot populate the code cache.
+    try:
+        torch.compile(fn, backend=show_fx, fullgraph=True)(x)
+    except torch._dynamo.exc.Unsupported as exc:
+        print(str(exc).splitlines()[0])  # Data-dependent branching.
+    torch.compile(fn, backend=show_fx)(x)  # Python handles the jump.
+```
+
+Dynamo does not turn a tensor-data predicate such as `x.sum() > 0` into a
+cache guard for a plain Python jump. With the default `fullgraph=False`, it
+can capture the computation that produces the predicate, but Python decides
+where to jump. With `fullgraph=True`, the graph break is an error. To keep
+the control flow in the graph, pass the branches or loop functions explicitly:
+
+```python
+def choose_in_graph(x):
+    return torch.cond(x.sum() > 0, lambda t: t + 1, lambda t: t - 1, (x,))
+
+def repeat_in_graph(x):
+    (result,) = torch.while_loop(
+        lambda t: t.sum() < 3,
+        lambda t: (t + 1,),
+        (x,),
+    )
+    return result
+
+torch.compile(choose_in_graph, backend=show_fx, fullgraph=True)(x)
+torch.compile(repeat_in_graph, backend=show_fx, fullgraph=True)(x)
+```
+
+The first FX graph has a `torch.ops.higher_order.cond` node with two branch
+subgraphs. The second has a `torch.ops.higher_order.while_loop` node with a
+condition subgraph and a body subgraph. Dynamo captures both subgraphs without
+unrolling the loop or choosing the iteration count.
+
+Relevant symbols: `generic_jump`, `InstructionTranslatorBase.jump`,
+`torch.cond`, and `torch.while_loop`.
+
+### `torch.while_loop` at each stage
+
+**Use `torch.while_loop` when the graph needs to own a data-dependent loop.**
+If your program runs in Python and you only want to optimize each iteration,
+keep the native `while` and compile its body (and optionally its condition)
+separately. Use `torch.while_loop` when you need `torch.compile(fullgraph=True)`
+or `torch.export` to capture the stopping rule and update together without
+knowing the trip count. A deployment backend that supports the loop can then
+run it without the original Python function.
+
+This CUDA example carries a 1,024-element tensor. The condition tests its sum;
+the body adds `1` to every element and returns the next state.
+
+```python
+import torch
+
+
+def gpu_loop(x):
+    return torch.while_loop(lambda t: t.sum() < 3072, lambda t: (t + 1,), (x,))[0]
+
+
+compiled_loop = torch.compile(gpu_loop, fullgraph=True, dynamic=False)
+for value in (0.0, 2.0, 4.0):
+    x = torch.full((1024,), value, dtype=torch.float32, device="cuda")
+    print(f"{value:g} -> {compiled_loop(x)[0].item():g}")
+```
+
+These excerpts are from one run on an RTX 3060 Laptop GPU with PyTorch
+`2.14.1+cu130` and Triton `3.8.0`. Stage 3 links to the original intermediate
+files. The printed excerpts omit log prefixes, cleanup assignments, and
+unrelated lines; the explanatory comments are added here.
+To reproduce the excerpts, set `TORCHINDUCTOR_FORCE_DISABLE_CACHES=1` and
+`TORCH_LOGS=graph_code,aot_graphs,ir_pre_fusion,ir_post_fusion,output_code`
+before running the example.
+
+**1. Dynamo FX (`graph_code`): one loop node with two subgraphs.**
+
+```text
+cond_fn_0 = self.cond_fn_0
+body_fn_0 = self.body_fn_0
+# (l_x_,) is the initial state; () means there are no extra inputs.
+while_loop = torch.ops.higher_order.while_loop(cond_fn_0, body_fn_0, (l_x_,), ())
+getitem: "f32[1024][1]cuda:0" = while_loop[0]
+return (getitem,)
+
+class cond_fn_0(torch.nn.Module):
+    def forward(self, child: "f32[1024][1]cuda:0"):
+        sum_1: "f32[][]cuda:0" = child.sum()
+        lt: "b8[][]cuda:0" = sum_1 < 3072
+        return lt  # A scalar Boolean, evaluated at runtime.
+
+class body_fn_0(torch.nn.Module):
+    def forward(self, child_1: "f32[1024][1]cuda:0"):
+        child: "f32[1024][1]cuda:0" = child_1 + 1
+        return (child,)  # The next state tuple.
+```
+
+Dynamo traces each subgraph without unrolling the loop. `while_loop[0]`
+selects the first tensor in the **final state tuple**, not the result of the
+first iteration.
+
+**2. AOTAutograd (`aot_graphs`): same loop, ATen ops inside.**
+
+```text
+while_loop = torch.ops.higher_order.while_loop(while_loop_cond_graph_0, while_loop_body_graph_0, (arg0_1,), ())
+...
+class while_loop_cond_graph_0(torch.nn.Module):
+    def forward(self, arg0_1: "f32[1024][1]cuda:0"):
+        # The condition is now expressed as ATen operations.
+        sum_1: "f32[][]cuda:0" = torch.ops.aten.sum.default(arg0_1)
+        lt: "b8[][]cuda:0" = torch.ops.aten.lt.Scalar(sum_1, 3072)
+        return lt
+
+class while_loop_body_graph_0(torch.nn.Module):
+    def forward(self, arg0_1: "f32[1024][1]cuda:0"):
+        add: "f32[1024][1]cuda:0" = torch.ops.aten.add.Tensor(arg0_1, 1)
+        return (add,)
+```
+
+**3. Inductor lowering (`ir_pre_fusion.txt`): loop and output selection.**
+
+Read the outer graph first. It describes the entire loop; the condition and
+body files describe what happens during one check or update.
+
+1. **[Outer graph](while_loop_trace/outer/ir_pre_fusion.txt): run the loop, then return its result.**
+   `op0` (`WhileLoop`) starts with the input tensor and produces the final
+   state tuple, `buf0`. `op1` (`MultiOutput`) selects element `0` from that
+   tuple, just like `while_loop[0]` in FX. That tensor is `buf1`, the returned
+   1,024-element `float32` CUDA tensor. `StarDep(name='buf0', ...)` just means
+   the selection depends on the loop finishing; it is not an error.
+2. **[Condition subgraph](while_loop_trace/condition/ir_pre_fusion.txt): decide whether to run the body.**
+   `while_loop_cond_graph_0_op0` sums the current tensor. The next node,
+   `while_loop_cond_graph_0_op1`, compares that sum with `3072` and returns
+   a scalar Boolean. These are separate nodes before fusion.
+3. **[Body subgraph](while_loop_trace/body/ir_pre_fusion.txt): update the state.**
+   `while_loop_body_graph_0_op0` adds `1` to each element. The result becomes
+   the input to the next condition check.
+
+The `op0` and `op1` suffixes are local to each graph: the condition's `op0`
+computes a sum, while the outer graph's `op0` represents the whole loop.
+
+With `TORCH_COMPILE_DEBUG=1`, this PyTorch build writes all three dumps to the
+same `ir_pre_fusion.txt` path, leaving only the body at the end of the run.
+Each linked file is an unmodified copy saved immediately after Inductor wrote it.
+
+**4. Scheduling (`ir_post_fusion`): fuse within the condition, not across the loop.**
+
+```text
+# The outer loop and output selection are still separate nodes.
+op0: ExternKernelSchedulerNode(WhileLoop)
+op1: ExternKernelSchedulerNode(MultiOutput)
+
+# The sum and comparison fuse into one condition node.
+while_loop_cond_graph_0_op0_while_loop_cond_graph_0_op1: FusedSchedulerNode(SchedulerNode,SchedulerNode)
+# The body is still a separate node.
+while_loop_body_graph_0_op0: SchedulerNode(ComputedBuffer)
+```
+
+**5. Code generation (`output_code`): two Triton kernels, one host loop.**
+
+```python
+def while_loop_cond_graph_0(args):
+    ...
+    with torch.cuda._DeviceGuard(0):
+        ...
+        # The fused reduction and comparison write a scalar CUDA Boolean.
+        while_loop_cond_graph_0_buf1 = empty_strided_cuda((), (), torch.bool)
+        ...
+        triton_per_fused_lt_sum_0.run(while_loop_cond_graph_0_arg0_1, while_loop_cond_graph_0_buf1, 1, 1024, stream=raw_stream0)
+    return (while_loop_cond_graph_0_buf1, )
+
+
+def while_loop_body_graph_0(args):
+    ...
+    with torch.cuda._DeviceGuard(0):
+        ...
+        # The pointwise kernel writes the next carried tensor.
+        triton_poi_fused_add_1.run(while_loop_body_graph_0_arg0_1, while_loop_body_graph_0_buf0, 1024, stream=raw_stream0)
+    return (while_loop_body_graph_0_buf0, )
+
+
+# Inside the generated Runner class:
+def call(self, args):
+    ...
+    with torch.cuda._DeviceGuard(0):
+        ...
+        buf0[0] = arg0_1
+        while_loop_cond_graph_0_args = [buf0[0],]
+        (buf0_cond_result,) = while_loop_cond_graph_0(while_loop_cond_graph_0_args)
+        should_loop = buf0_cond_result  # Still a CUDA tensor; no readback here.
+        if not should_loop:
+            buf0[0] = arg0_1.clone()  # If the first test is false, skip the body.
+        while should_loop:
+            # Replace the state with the body output, then launch the condition again.
+            while_loop_body_graph_0_args = [buf0[0],]
+            (buf0[0],) = while_loop_body_graph_0(while_loop_body_graph_0_args)
+            while_loop_cond_graph_0_args = [buf0[0],]
+            (buf0_cond_result,) = while_loop_cond_graph_0(while_loop_cond_graph_0_args)
+            should_loop = buf0_cond_result
+        ...
+        buf1 = buf0[0]
+        ...
+    return (buf1, )
+```
+
+**6. Runtime: same compiled loop, different trip counts.**
+
+```text
+0 -> 3  # Three body launches.
+2 -> 3  # One body launch.
+4 -> 4  # The first condition is false; no body launch.
+```
+
+**One graph is not one GPU kernel.** Python's `if not should_loop` and
+`while should_loop` in the generated wrapper read the CUDA Boolean on the
+host. The `sum` and comparison fuse, but that does not remove the wait for
+the predicate or move the outer loop onto the GPU.
